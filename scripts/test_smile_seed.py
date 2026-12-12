@@ -694,7 +694,7 @@ class VendoredWiringTests(unittest.TestCase):
         with tree() as root:
             path = root / s.MULTINODE
             text = path.read_text(encoding="utf-8")
-            dropped = text.replace("        - type: s3\n          bucket: examplebucket-fhir-aws\n"
+            dropped = text.replace("        - type: s3\n          bucket: smile-customerlib-sparkey\n"
                                    "          path: /smile/hl7.fhir.au.ps-1.1.0-draft.tgz\n", "")
             self.assertNotEqual(dropped, text)
             path.write_text(dropped, encoding="utf-8")
@@ -713,7 +713,7 @@ class VendoredWiringTests(unittest.TestCase):
 
     def test_copy_sources_in_two_buckets_are_refused(self):
         text = (c.REPO_ROOT / s.MULTINODE).read_text(encoding="utf-8")
-        two = text.replace("          bucket: examplebucket-fhir-aws\n          path: /smile/hl7.fhir.au.ps",
+        two = text.replace("          bucket: smile-customerlib-sparkey\n          path: /smile/hl7.fhir.au.ps",
                            "          bucket: elsewhere\n          path: /smile/hl7.fhir.au.ps")
         self.assertNotEqual(two, text)
         with self.assertRaisesRegex(s.SeedError, "name 2 buckets"):

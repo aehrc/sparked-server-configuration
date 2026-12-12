@@ -288,7 +288,7 @@ locals {
   # (ADR 0005, third amendment). simplified-multinode.yaml names the same bucket
   # as a literal; check "smile_jar_bucket_matches_values" below holds the two
   # together.
-  customerlib_bucket = var.s3_bucket_name
+  customerlib_bucket = aws_s3_bucket.customerlib.id
 
   # Secret ARNs injected as --set overrides rather than committed to the values
   # files. Kept in a local so output smilecdr_helm_values (outputs.tf) can
