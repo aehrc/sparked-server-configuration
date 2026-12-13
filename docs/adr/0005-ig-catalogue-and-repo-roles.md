@@ -164,3 +164,15 @@ AU PS 1.1.0-draft, which Smile already installed from a copy placed in S3 by han
 The feeder (`aehrc/fhir-ig-feeder`) reads `sha256` and `vendored_file` from `igs.json` in a change of its own. Until then it reads each `tx-dev` entry from its source as before, without checking the pin. The one vendored `tx-dev` entry, AU PS 1.1.0-draft, has no source but the registry, which serves the pinned bytes; a branch build cannot target `tx-dev`.
 
 Everything else in this decision stands.
+
+## Amendment, 13 Dec 2026: the programme ends at Phase 2
+
+The `hl7au` repositories and the Sparked repositories are governed separately. The test kits (`au-fhir-core-inferno` and the other AU kits) and the Inferno platform (`au-fhir-inferno`) keep their own automation for generating kits and publishing gems, under `hl7au` governance; this decision no longer proposes a kit pull or a gem bump to their maintainers. The HL7 Confluence track pages belong to HL7 AU in the same way, so the Confluence and Zulip renderers are dropped with the kit pull, and the Sparked team keeps writing those updates by hand.
+
+What stays:
+
+- **The catalogue stays public.** `igs.json` at its raw URL on `main` is there for any reader, `hl7au` automation included, without a change to this repository.
+- **sparked-status keeps observing.** It still compares the catalogue's `inferno-dev` and `inferno` entries with what each Inferno instance serves, so a kit that falls behind the catalogue still shows as drift.
+- **The `inferno-dev` and `inferno` targets stay.** They record what Sparked expects the kits to offer, which is what sparked-status checks against; a person acts on any difference through the `hl7au` repositories' own process.
+
+In Order, Phase 3 is withdrawn. Of the reopening conditions, "the `hl7au` maintainers declining the kit pull" no longer applies; a request from them to read the catalogue from their own automation would be the reason to revisit it.
