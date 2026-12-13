@@ -301,7 +301,7 @@ jobs:
       pull-requests: write # open and label the PR
       issues: write # comment on and label the issue
     container:
-      image: python:3.12-slim
+      image: python:3.15-slim
     if: |
       (github.event_name == 'issues' && github.event.label.name == 'ready-for-automation' && contains(github.event.issue.labels.*.name, 'tx-content')) ||
       (github.event_name == 'workflow_dispatch' && inputs.job_type == 'create-tx-pr')
@@ -973,7 +973,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up Python
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
           activate-environment: "true"
