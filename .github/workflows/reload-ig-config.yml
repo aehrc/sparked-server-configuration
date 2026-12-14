@@ -256,7 +256,7 @@ jobs:
 
       - name: Post results to issue
         if: always() && steps.inputs.outputs.issue_number != ''
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           # Every value is read from env at runtime. The sync log is
           # server-controlled text; interpolated into the script body it would
