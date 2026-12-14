@@ -10,10 +10,15 @@ BASE="https://smile.sparked-fhir.com/$NODE/fhir"
 ADMINJSON="https://smile.sparked-fhir.com/$NODE/admin-json"
 PART_ID=9001
 PART_NAME="MTTEST"
-TESTUSER="mt-phase0-vendor"
+# Smile cannot delete a local user (DELETE answers 405), so cleanup only disables
+# and locks the run's users. Each run therefore names its own: a fixed name
+# makes every run after the first fail at user creation ("User already exists")
+# and silently skip T9 and T10, the consent cases.
+RUN_ID=$(date -u +%Y%m%d%H%M%S)
+TESTUSER="mt-phase0-vendor-$RUN_ID"
 # T10's user, scoped to "$PART_NAME,DEFAULT" so the consent service is the only
 # thing standing between it and a DEFAULT write.
-CONSENTUSER="mt-phase0-consent"
+CONSENTUSER="mt-phase0-consent-$RUN_ID"
 RESULTS="${PHASE0_RESULTS:-$(dirname "$0")/phase0-results.md}"
 
 ADMIN_PASS=$(aws secretsmanager get-secret-value --secret-id smilecdr-user-passwords --query SecretString --output text | jq -r '."smilecdr-admin-password"')
