@@ -6,7 +6,7 @@ specs:
 # chart version so a future helm_chart_version bump does not silently change the
 # running Smile CDR release. Bump this deliberately when upgrading Smile CDR
 # (see docs/smilecdr-2026.05-upgrade-plan.md).
-cdrVersion: "2026.05.R01"
+cdrVersion: "2026.05.R02"
 
 # Raise the ingress-nginx request body size limit above the 1 MiB nginx default so
 # that larger FHIR transaction Bundles (for example AU eRequesting) are not rejected
