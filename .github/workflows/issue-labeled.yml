@@ -91,7 +91,7 @@ jobs:
 
       - name: Read the request
         id: issue
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           ISSUE_NUMBER: ${{ inputs.issue_number }}
         with:
@@ -177,7 +177,7 @@ jobs:
         env:
           TITLE: ${{ steps.build.outputs.title }}
           BRANCH: ${{ steps.push.outputs.branch }}
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const fs = require('fs');
@@ -203,7 +203,7 @@ jobs:
         env:
           ISSUE_NUMBER: ${{ steps.issue.outputs.issue_number }}
           PR_URL: ${{ steps.create_pr.outputs.pr_url }}
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const fs = require('fs');
@@ -240,7 +240,7 @@ jobs:
         if: failure() && steps.issue.outputs.issue_number
         env:
           ISSUE_NUMBER: ${{ steps.issue.outputs.issue_number }}
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const fs = require('fs');
@@ -324,7 +324,7 @@ jobs:
 
       - name: Get issue details
         id: issue
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           ISSUE_NUMBER: ${{ inputs.issue_number }}
         with:
@@ -558,7 +558,7 @@ jobs:
           DISPLAY_NAME: ${{ steps.issue.outputs.display_name }}
           FEED_NAME: ${{ steps.issue.outputs.feed_name }}
           BRANCH_NAME: ${{ steps.issue.outputs.branch_name }}
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const issueNumber = process.env.ISSUE_NUMBER;
@@ -645,7 +645,7 @@ jobs:
           ACTION_TYPE: ${{ steps.issue.outputs.action_type }}
           PACKAGE_ID: ${{ steps.issue.outputs.package_id }}
           SELECTED_SERVERS: ${{ steps.issue.outputs.selected_servers }}
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const issueNumber = parseInt(process.env.ISSUE_NUMBER);
@@ -708,7 +708,7 @@ jobs:
         if: failure()
         env:
           ISSUE_NUMBER: ${{ steps.issue.outputs.issue_number }}
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const fs = require('fs');
@@ -791,7 +791,7 @@ jobs:
 
       - name: Extract issue details
         id: issue-details
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const checks = require(`${process.env.GITHUB_WORKSPACE}/scripts/issue_field_checks.js`);
@@ -898,7 +898,7 @@ jobs:
 
       - name: Post refusal comment
         if: failure() && steps.issue-details.outputs.issue_number != ''
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           ISSUE_NUMBER: ${{ steps.issue-details.outputs.issue_number }}
         with:
@@ -984,7 +984,7 @@ jobs:
 
       - name: Get issue details
         id: issue
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           ISSUE_NUMBER: ${{ inputs.issue_number }}
         with:
@@ -1240,7 +1240,7 @@ jobs:
 
       - name: Post success comment
         if: success()
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           ISSUE_NUMBER: ${{ steps.issue.outputs.issue_number }}
           TENANT: ${{ steps.issue.outputs.tenant }}
@@ -1336,7 +1336,7 @@ jobs:
 
       - name: Post failure comment
         if: failure()
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           ISSUE_NUMBER: ${{ steps.issue.outputs.issue_number }}
         with:
