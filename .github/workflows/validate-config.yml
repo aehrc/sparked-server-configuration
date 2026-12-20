@@ -127,7 +127,7 @@ jobs:
     # the current LTS; the test has no dependencies.
     runs-on: ubuntu-latest
     container:
-      image: node:24-slim
+      image: node:26-slim
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -142,7 +142,7 @@ jobs:
     # change gets before it is deployed. No dependencies.
     runs-on: ubuntu-latest
     container:
-      image: node:24-slim
+      image: node:26-slim
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
