@@ -1,5 +1,5 @@
 name: Operational Request
-description: Request operational tasks like test data loading, data expunge, or server maintenance
+description: Request operational tasks like loading or clearing test data, or server maintenance
 title: "[Ops]: "
 labels: ["operations", "needs-review"]
 assignees: []
@@ -11,7 +11,7 @@ body:
         ## Operational Request
         Use this template to request operational tasks on the Sparked FHIR Server.
 
-        **Examples**: Load test data, expunge/delete data, refresh environment, run maintenance tasks
+        **Examples**: Load test data, clear test data, refresh environment, run maintenance tasks
 
   - type: dropdown
     id: operation-type
@@ -20,7 +20,7 @@ body:
       description: What operation do you need performed?
       options:
         - Load test data
-        - Expunge/delete test data ($expunge)
+        - Clear test data
         - Refresh test environment
         - Data migration
         - Server restart/maintenance
@@ -49,14 +49,12 @@ body:
       description: Provide specific details about what needs to be done
       placeholder: |
         Example for test data load:
-        - Load 50 synthetic patient records
-        - Include IPS documents for each patient
-        - Data should conform to AU Core profiles
+        - Reload the AU Core test data
+        - We need it for a testing session next week
 
-        Example for expunge:
-        - Delete all test data from July 2025
-        - Keep production data intact
-        - Expunge only Patient, Observation, and Condition resources
+        Example for clearing test data:
+        - Clear the AU Patient Summary test data
+        - Keep the AU Core test data
     validations:
       required: true
 
@@ -67,42 +65,30 @@ body:
       description: Which FHIR resources are affected? What's the scope?
       placeholder: |
         - Resource types: Patient, Observation, Condition, Procedure
-        - Date range: 2025-07-01 to 2025-07-31
-        - Identifier pattern: TEST-* (test data prefix)
         - All content for a node
-        - All content for all nodes
-    validations:
-      required: false
-
-  - type: textarea
-    id: data-source
-    attributes:
-      label: Data Source (for load operations)
-      description: Where is the data coming from? Provide links or attachments
-      placeholder: |
-        - Bundle file attached to this issue
-        - S3 bucket: s3://sparked-test-data/batch-001/
-        - Synthea generator config (attached)
-        - External URL: https://example.com/test-data.json
     validations:
       required: false
 
   - type: markdown
     attributes:
       value: |
-        ### For "Load test data" requests
-        The four fields below are read directly by the automated test-data loader. They apply
-        only when Operation Type is "Load test data"; leave them blank for other operations.
+        ### For test data requests
+        The two fields below apply only when you ask to load or clear test data; leave them
+        blank for other operations.
         Target Node covers the CSIRO Sparked dev nodes only. Loading into any other
         environment (for example the external `fhir.hl7.org.au` reference server) requires the
-        `needs:hl7-approval` label and Brett Esler's sign-off (see Governance in the README).
+        `needs:hl7-approval` label and HL7 Australia's sign-off (see
+        [Environment scrutiny](https://github.com/aehrc/sparked-server-configuration/blob/main/docs/SERVICE-CATALOGUE.md#environment-scrutiny)).
 
-  - type: input
-    id: test-data-source-url
+  - type: dropdown
+    id: data-set
     attributes:
-      label: Test Data Source URL
-      description: Git repository to load test data from, either https://github.com/hl7au/au-fhir-test-data or https://github.com/aehrc/au-fhir-test-data. Leave blank to use the default, https://github.com/hl7au/au-fhir-test-data.
-      placeholder: "https://github.com/hl7au/au-fhir-test-data"
+      label: Data Set
+      description: Which data set should be loaded or cleared? If you need other data, describe it in Operation Details and the team will tell you what is possible.
+      options:
+        - AU Base
+        - AU Core
+        - AU Patient Summary
     validations:
       required: false
 
@@ -110,20 +96,9 @@ body:
     id: target-node
     attributes:
       label: Target Node
-      description: Which node should the test data load into? Defaults to aucore if left blank.
+      description: Which node is the request for? Defaults to aucore if left blank.
       options:
         - aucore
-    validations:
-      required: false
-
-  - type: dropdown
-    id: upload-mode
-    attributes:
-      label: Upload Mode
-      description: How resources are uploaded. Individual (one at a time) or transaction (in transaction Bundles). Defaults to individual.
-      options:
-        - individual
-        - transaction
     validations:
       required: false
 
@@ -137,7 +112,7 @@ body:
         - Recurring - Daily
         - Recurring - Weekly
         - Recurring - Monthly
-        - Recurring - On-demand (need pipeline/workflow)
+        - Recurring - On-demand
     validations:
       required: true
 
@@ -185,10 +160,9 @@ body:
         - Verify resource count matches expected
         - Spot-check data quality
 
-        For expunge:
+        For clearing test data:
         - Verify target resources no longer exist
-        - Confirm non-target data remains intact
-        - Check database storage freed up
+        - Confirm other data remains intact
     validations:
       required: false
 
@@ -203,16 +177,6 @@ body:
         - Accept data loss (if test data)
     validations:
       required: false
-
-  - type: checkboxes
-    id: automation
-    attributes:
-      label: Automation Request
-      description: Should this be automated for future use?
-      options:
-        - label: I would like this operation automated in a GitHub Actions workflow
-        - label: This should be available as an on-demand pipeline
-        - label: This is one-time only, no automation needed
 
   - type: textarea
     id: stakeholders
@@ -239,8 +203,7 @@ body:
       value: |
         ---
         ### What happens next?
-        1. Technical team will review the request and assess feasibility
-        2. For destructive operations, additional approval may be required
-        3. You'll be notified of the scheduled execution time
-        4. Progress updates will be posted to this issue
-        5. You'll be notified on Zulip when complete
+        1. The Sparked team reviews the request and replies here, with any questions.
+        2. An operation that deletes data may need a second approval.
+        3. The team runs the operation. Nothing runs automatically from this issue.
+        4. The team comments here when it is done, and asks you to check the result.

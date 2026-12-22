@@ -33,9 +33,9 @@ rollback), use the **General / Bug / Question** offering.
 |----------|---------------|----------|------------|------------|---------------|
 | [Implementation Guide Release](#implementation-guide-release) | Add an IG package version to the IG catalogue (`igs.yaml`) and the services it targets | Anyone (team assists) | Semi-automated | 1 to 2 weeks | [Raise request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=01-ig-release-request.yml) |
 | [Configuration Change](#configuration-change) | Change Smile CDR modules, endpoints, security, or settings | Anyone (team assists) | Manual | 1 to 3 weeks | [Raise request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=02-configuration-change.yml) |
-| [Operational Request](#operational-request) | Load test data, expunge, refresh, restart, backup/restore | Operators & testers | Semi-automated (test-data load) | Hours to days | [Raise request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=03-operational-request.yml) |
+| [Operational Request](#operational-request) | Load or clear test data, refresh, restart, backup/restore | Operators & testers | Manual | Hours to days | [Raise request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=03-operational-request.yml) |
 | [Terminology Content Change](#terminology-content-change) | Add/remove/modify IG packages on tx.dev / tx.hl7 | Technical requestors | Semi-automated | 1 to 2 weeks | [Raise request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=04-tx-content-change.yml) |
-| [SMART App / OIDC Client Registration](#smart-app--oidc-client-registration) | Register a SMART on FHIR or backend OIDC client | App/backend developers | Semi-automated | 1 to 3 business days | [Raise request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=05-smart-app-registration.yml) |
+| [SMART App / OIDC Client Registration](#smart-app--oidc-client-registration) | Register a SMART on FHIR or backend OIDC client | App/backend developers | Manual | 1 to 3 business days | [Raise request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=05-smart-app-registration.yml) |
 | [General / Bug / Question](#general--bug--question) | Anything not covered above, including rollback | Everyone | Manual (triage) | Best-effort | [Raise request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=06-general-request.yml) |
 
 ---
@@ -70,10 +70,7 @@ Question: the catalogue only adds.
   automatically and rolls the pod within about 2 minutes, and the new pod installs the
   packages from its seed config as it starts (up to 20 minutes to be ready), after which
   the change persists across restarts ([runbook step 2.4](runbooks/ig-release.md#step-2-4)).
-  After the roll a repo admin runs the step 2.4 checks, including a read-only
-  `Re/load IG Packages` dry run that lists package drift both ways, runs it live only if
-  that dry run shows a missing version (never during the roll), and labels the request
-  `deployed` ([runbook step 2.4](runbooks/ig-release.md#step-2-4)).
+  After the roll a repo admin checks the server and labels the request `deployed`.
 - **Automation level:** semi-automated (preview, then the catalogue PR, then a human
   merge, which deploys).
 - **SLA:** 1 to 2 weeks end-to-end (calendar lead time); roughly 20 minutes of hands-on time
@@ -104,21 +101,19 @@ database configuration, or performance tuning.
 
 ### Operational Request
 
-Run operational tasks such as loading test data, expunging/deleting data, refreshing an
+Run operational tasks such as loading or clearing test data, refreshing an
 environment, migrating data, restarting a server, or backup/restore.
 
 - **Audience:** operators and testers.
 - **Required inputs:** operation type, urgency, operation details, frequency, business
   justification, safety confirmation, verification plan, stakeholders/notification.
-- **Optional inputs:** resource types and scope, data source (for loads), timing
-  constraints, rollback/recovery plan, automation request.
-- **Fulfilment:** only **Load test data** is automated: once an admin adds `approved`, the
-  test-data load runs automatically. All other operations (expunge, delete, restart, etc.)
-  are handled by hand after review.
-- **Automation level:** semi-automated for test-data loads; manual otherwise.
-- **SLA:** hours to days depending on data volume; test-data loads take roughly 10 to 30
-  minutes of run time once `approved`.
-- **Example:** "Load 50 test patients into aucore for connectathon testing."
+- **Optional inputs:** resource types and scope, data set and node (for test data), timing
+  constraints, rollback/recovery plan.
+- **Fulfilment:** the Sparked team reviews the request, runs the operation and comments on
+  the issue when it is done. Nothing runs automatically from the issue.
+- **Automation level:** manual.
+- **SLA:** hours to days depending on data volume.
+- **Example:** "Load the AU Core test data into aucore for connectathon testing."
 
 ### Terminology Content Change
 
@@ -160,13 +155,12 @@ server nodes.
   business justification.
 - **Optional inputs:** target nodes, redirect URIs (required in practice for SMART App
   Launch), Practitioner and Patient launch-context resource IDs.
-- **Fulfilment:** an admin reviews and adds `ready-for-automation`, which registers the
-  client live on each target node. There is no PR. On success the issue receives
-  `auto-registered` and endpoint details are posted; on failure it receives
-  `needs-manual-intervention`.
-- **Automation level:** semi-automated (human gate then live registration).
-- **SLA:** registration itself takes about 5 minutes once approved; overall target 1 to 3
-  business days to approval.
+- **Fulfilment:** the Sparked team reviews the request, registers the client and comments on
+  the issue with its details and endpoints. A Backend Service client's secret is sent to the
+  requestor directly, never posted in the issue. Nothing is registered automatically from
+  the issue. See the [SMART App Registration Guide](SMART-APP-REGISTRATION.md).
+- **Automation level:** manual.
+- **SLA:** 1 to 3 business days.
 - **Example:** "Register a public PKCE client `beda-emr` with patient/*.read on aucore."
 
 ### General / Bug / Question
@@ -198,15 +192,10 @@ stateDiagram-v2
     needs_revision --> needs_review : requestor updates issue
 
     needs_review --> approved : admin approves
-    note right of approved
-      operations "Load test data" path
-      is gated on the 'approved' label
-    end note
+    approved --> ready_for_automation : admin arms automation (ig-release / tx-content)
+    approved --> in_progress : manual path (configuration, operations, smart-client)
 
-    approved --> ready_for_automation : admin arms automation (ig-release / tx-content / smart-client)
-    approved --> in_progress : manual path (configuration, most operations)
-
-    ready_for_automation --> in_progress : auto-PR created (ig/tx) OR client registered (smart)
+    ready_for_automation --> in_progress : auto-PR created (ig/tx)
 
     in_progress --> deployed : PR merged / change applied / client live
     deployed --> complete : requestor verifies
@@ -224,17 +213,16 @@ stateDiagram-v2
 |-------|---------|----------|
 | `needs-review` | Awaiting triage/technical review (auto-applied on open) | Admin |
 | `needs-revision` | Returned to the requestor for changes before review continues | Requestor |
-| `approved` | Approved to proceed; also the gate for the test-data load path | Admin |
+| `approved` | Approved to proceed | Admin |
 | `ready-for-automation` | Approved specifically for automation; the gate automation watches | Admin |
-| `in-progress` | PR created, work underway, or client being registered | Automation / Admin |
-| `deployed` | Change applied; awaiting requestor verification | Admin (IG release: after the post-merge roll and its checks, [runbook step 2.4](runbooks/ig-release.md#step-2-4)); a manual live `Re/load IG Packages` run with `issue_number` also sets it, so the IG release runbook runs it without one |
+| `in-progress` | PR created or work underway | Automation / Admin |
+| `deployed` | Change applied; awaiting requestor verification | Admin (IG release: after the post-merge roll and its checks, [runbook step 2.4](runbooks/ig-release.md#step-2-4)) |
 | `complete` | Verified and closed | Requestor confirms, Admin closes |
 | `blocked` | Waiting on an external dependency (orthogonal to the states above) | Admin |
 
 The `deploy-immediately` flag was retired on 2026-11-27. Merging an IG release PR deploys it
 (the Argo CD Application `smilecdr` syncs `main` automatically), so there is no separate
-deployment to request, and the automation no longer dispatches `Re/load IG Packages` at the
-merge ([runbook step 2.3](runbooks/ig-release.md#step-2-3)).
+deployment to request.
 
 ---
 
@@ -253,9 +241,9 @@ environment; requires Brett Esler sign-off, see [Environment scrutiny](#environm
 
 **Priority:** `priority:critical`, `priority:high`, `priority:medium`, `priority:low`.
 
-**Automation gates / states:** `ready-for-automation`, `auto-pr-created`, `auto-registered`,
+**Automation gates / states:** `ready-for-automation`, `auto-pr-created`,
 `needs-manual-intervention`. Automation adds `needs-manual-intervention` when a step fails
-(PR creation, client registration, or the post-merge notice); the repo admin who finishes
+(PR creation or the post-merge notice); the repo admin who finishes
 that step by hand, or posts the missing update, removes it.
 
 **General / triage:** `bug`, `enhancement`, `question`, `documentation`, `duplicate`,
@@ -307,13 +295,13 @@ is not enforced by automation.
    priority label based on the urgency you selected.
 2. **Validation preview** (IG Release and Terminology Content only). Automation runs a
    dry-run and posts a validation and preview comment. On success it removes `needs-review`.
-3. **Human gate.** An admin reviews and, when ready, adds `approved` (test-data loads) or
-   `ready-for-automation` (IG / terminology / SMART client).
-4. **Automated action.**
+3. **Human gate.** An admin reviews and, when ready, adds `approved`, or
+   `ready-for-automation` for an IG or terminology request.
+4. **Action.**
    - IG Release and Terminology Content: an automated PR is created and labelled
      `auto-pr-created`; a human reviews and merges it.
-   - SMART Client: the client is registered live on the target nodes (no PR).
-   - Test-data load: the load runs automatically.
+   - Everything else, including SMART clients and test data: the team does the work and
+     comments on the issue.
 5. **Deploy.** For IG releases, the merge deploys the change: outside an event freeze Argo CD
    starts rolling the server within about 2 minutes, and the new pod installs the packages as
    it starts. A repo admin labels the issue `deployed` once the roll has finished and passed
@@ -321,8 +309,8 @@ is not enforced by automation.
    tx.dev feed entry is added by hand.
 6. **Verify.** You test the change and confirm on the issue so it can be marked `complete`.
 
-Configuration Changes and non-test-data Operations are handled manually end-to-end; they do
-not produce an automated PR.
+Configuration Changes, Operational Requests and SMART client registrations are handled by the
+team end to end; they do not produce an automated PR.
 
 ---
 

@@ -9,7 +9,7 @@ echo "Creating GitHub labels for sparked-server-configuration..."
 # Request Types
 gh label create "ig-release" --color "0366d6" --description "Implementation Guide release request" --force
 gh label create "configuration" --color "1d76db" --description "Configuration change request" --force
-gh label create "operations" --color "5319e7" --description "Operational request (data load, expunge, etc.)" --force
+gh label create "operations" --color "5319e7" --description "Operational request (test data, maintenance, etc.)" --force
 gh label create "tx-content" --color "006b75" --description "Terminology server content change request" --force
 gh label create "ig-release-tracking" --color "c5def5" --description "Tracks one IG version through every Sparked target (docs/runbooks/ig-release.md)" --force
 
@@ -45,7 +45,6 @@ gh label create "needs-manual-intervention" --color "d93f0b" --description "Auto
 
 # SMART Client Registration Labels
 gh label create "smart-client" --color "d876e3" --description "SMART App / OIDC client registration request" --force
-gh label create "auto-registered" --color "1d76db" --description "Client has been automatically registered on SmileCDR" --force
 
 echo "All labels created successfully!"
 echo ""
