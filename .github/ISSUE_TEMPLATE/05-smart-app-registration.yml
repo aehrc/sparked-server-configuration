@@ -146,7 +146,7 @@ body:
     attributes:
       value: |
         ### Launch Context (SMART App Launch only)
-        An admin creates a login user account for your app by hand; it is not created automatically. The launch context pre-populates the FHIR context when a user logs in.
+        If your app needs a login user, the team creates one for you. The launch context pre-populates the FHIR context when a user logs in.
         Leave blank to use the default test practitioner.
 
   - type: input

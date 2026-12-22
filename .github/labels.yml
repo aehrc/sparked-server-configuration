@@ -1,20 +1,9 @@
-# GitHub Labels Configuration - source of truth for the label-sync workflow
-# (.github/workflows/sync-labels.yml). Synced NON-DESTRUCTIVELY: labels absent
-# here are never pruned. scripts/setup-labels.sh must be kept in sync with this file.
+# The repository's labels, applied by .github/workflows/sync-labels.yml. The sync adds and
+# updates labels and never deletes one: after removing an entry here, delete the label by hand
+# once no open issue carries it.
 #
-# Do NOT rename these trigger labels - the issue automation matches them as exact
-# strings and renaming would silently break it:
-#   ig-release, tx-content, configuration, operations, smart-client,
-#   ready-for-automation, approved, auto-pr-created
-#
-# Retiring a label: delete its entry here and in scripts/setup-labels.sh, and record it
-# below. The sync never deletes, so a retired label stays on GitHub until someone removes
-# it by hand (gh label delete <name>) once no open issue or PR still carries it.
-#
-# Retired labels:
-#   auto-registered: SMART clients are registered by the Sparked team, not from the issue.
-#   deploy-immediately (2026-11-27): no automation reads it. Merging an IG release PR is
-#   the deploy, so there is no separate deployment to request.
+# The request forms and .github/workflows/issue-opened.yml use some of these names. Change
+# them there too when you rename one.
 
 # Request Types
 - name: "ig-release"
@@ -33,13 +22,7 @@
   color: "006b75"
   description: "Terminology server content change request"
 
-# Maintainer tracking (no automation matches this label; deliberately not "ig-release",
-# which would run the IG Release Request validation against the issue body)
-- name: "ig-release-tracking"
-  color: "c5def5"
-  description: "Tracks one IG version through every Sparked target (docs/runbooks/ig-release.md)"
-
-# Status Labels (flow: needs-review → approved → ready-for-automation → in-progress → deployed → complete)
+# Status Labels (needs-review, approved, in-progress, deployed, complete)
 - name: "needs-review"
   color: "fbca04"
   description: "Awaiting technical review"
@@ -50,7 +33,7 @@
 
 - name: "needs:hl7-approval"
   color: "d4520f"
-  description: "HL7-hosted reference env (fhir.hl7.org.au / tx.hl7); needs Brett Esler sign-off before approval"
+  description: "Changes a system HL7 Australia hosts; needs its agreement first"
 
 - name: "approved"
   color: "0e8a16"
@@ -98,10 +81,6 @@
   color: "a2eeef"
   description: "New feature or improvement request"
 
-- name: "automation"
-  color: "bfdadc"
-  description: "Request to automate an operation"
-
 - name: "documentation"
   color: "0075ca"
   description: "Documentation improvements or requests"
@@ -117,19 +96,6 @@
 - name: "wontfix"
   color: "ffffff"
   description: "Will not be implemented"
-
-# Automation Labels
-- name: "ready-for-automation"
-  color: "0e8a16"
-  description: "Issue has all info needed for automated PR generation"
-
-- name: "auto-pr-created"
-  color: "1d76db"
-  description: "Automated PR has been created for this issue"
-
-- name: "needs-manual-intervention"
-  color: "d93f0b"
-  description: "Automation failed, requires manual implementation"
 
 # SMART Client Registration Labels
 - name: "smart-client"

@@ -73,18 +73,8 @@ body:
     attributes:
       label: Technical Details (if known)
       description: |
-        If you know which files need to be modified, list them here.
-        **Most users can leave this blank.**
-
-        For technical users:
-        - Changes to `simplified-multinode.yaml`
-        - Changes to `smile/terraform/main.tf`
-        - Package additions/updates
-        - Database schema changes
-      placeholder: |
-        Example:
-        - Need to add subscription module in simplified-multinode.yaml
-        - Add endpoint configuration for /fhir/r4/subscription
+        Anything technical that would help. **Most people can leave this blank.**
+      placeholder: "The setting or module involved, or a link to its documentation"
     validations:
       required: false
 
@@ -124,7 +114,7 @@ body:
       options:
         - label: This change depends on other work (describe in Additional Context)
         - label: This requires database changes
-        - label: This requires infrastructure/Terraform changes
+        - label: This requires infrastructure changes
         - label: This requires new secrets or credentials
         - label: This needs ADR approval before proceeding
 
@@ -134,9 +124,8 @@ body:
       label: Rollback Plan
       description: How can this change be reverted if issues occur?
       placeholder: |
-        - Revert to previous simplified-multinode.yaml
-        - Merge the revert; the smilecdr Argo CD Application syncs it automatically
-        - No database migrations, so clean rollback possible
+        - Go back to the previous setting
+        - No data needs to change back
     validations:
       required: false
 
@@ -166,7 +155,6 @@ body:
       value: |
         ---
         ### What happens next?
-        1. Technical team will review and assess the change
-        2. If ADR is needed, it will be created and routed for approval
-        3. Status updates will be posted as labels change
-        4. You'll be notified on Zulip when deployment is complete
+        1. The Sparked team reviews the request and replies here, with any questions.
+        2. The team makes the change. A large one needs a written decision first. Nothing runs automatically from this issue.
+        3. The team comments here when it is done, and asks you to check the result.

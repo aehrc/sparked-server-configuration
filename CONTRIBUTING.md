@@ -1,25 +1,27 @@
 # Contributing
 
-Thank you for your interest in the Sparked FHIR Server Configuration.
+Thank you for your interest in the Sparked FHIR services.
 
-## How to Contribute
+## Asking for a change
 
-1. **Open an issue** describing the change you'd like to make
-2. **Fork the repository** and create a feature branch
-3. **Submit a pull request** targeting the `main` branch
+Raise a request with one of the [forms](https://github.com/aehrc/sparked-server-configuration/issues/new/choose).
+That is the way to change a service or its configuration.
 
-## Review Requirements
+## Pull requests
 
-- All pull requests require review from an AEHRC team member
-- Changes to GitHub Actions workflows and Terraform configuration require additional review as defined in [CODEOWNERS](.github/CODEOWNERS)
-- Ensure your changes pass the automated validation checks
+Pull requests are welcome for the request forms, the README and the guides in `docs/`.
 
-## Important Notes
+Please do not open one for the published copy: `igs.yaml`, `igs.json`, `igs.schema.json`, `events/`,
+`ig-packages/`, `smile/`, `scripts/`, `docs/adr/` or `docs/participants/`. Those files are
+maintained elsewhere, and the next publish would overwrite the change. Raise a request instead.
 
-- Do not commit secrets, credentials, or sensitive configuration values
-- Use placeholder values in committed files; real values belong in gitignored `.tfvars` files or GitHub Secrets/Variables
-- Follow existing patterns and conventions in the codebase
+1. Fork the repository and make the change on a branch.
+2. Open a pull request against `main`.
+3. A member of the Sparked team reviews it.
 
-## Code of Conduct
+Never include a password, a token, a client secret or patient information, in an issue or in a
+pull request.
 
-Please be respectful and constructive in all interactions. We are committed to providing a welcoming and inclusive experience for everyone.
+## Code of conduct
+
+Please be respectful and constructive.

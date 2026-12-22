@@ -3,8 +3,7 @@
     "Who may request a SMART client in each tenant (partition) on aucore through the SMART App Client Registration issue form.",
     "A maintainer registers a client in a tenant other than DEFAULT only when the issue author's numeric GitHub user id is listed under that tenant here.",
     "DEFAULT is not listed: any requester may ask for a read-only DEFAULT client.",
-    "Keys are partition names in upper case. Each requester is { \"login\", \"id\" }: the id is the numeric GitHub user id (gh api users/<login> --jq .id) and is what the check compares, because it stays with the account when the login changes; the login is for readers. Add a tenant here when its partition is created, in the same change that records who asked for it.",
-    "Checked by scripts/test_issue_field_checks.js."
+    "Keys are partition names in upper case. Each requester is { \"login\", \"id\" }: the id is the numeric GitHub user id (gh api users/<login> --jq .id) and is what the check compares, because it stays with the account when the login changes; the login is for readers. Add a tenant here when its partition is created, in the same change that records who asked for it."
   ],
   "tenants": {
     "FHIRFROG": {

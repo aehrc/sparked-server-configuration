@@ -10,15 +10,6 @@ If you discover a security vulnerability in this repository, please report it re
 
 ## Scope
 
-This repository contains Infrastructure-as-Code configuration for the Sparked FHIR Server. Actual credentials and secrets are managed externally via:
-
-- AWS Secrets Manager
-- GitHub Actions Secrets and Variables
-- Terraform variable files (not committed to the repository)
-
-## Security Practices
-
-- All sensitive values are externalized to environment-specific configuration
-- GitHub Actions workflows are restricted to prevent execution from forked repositories
-- Branch protection rules require review from AEHRC team members for changes
-- CODEOWNERS enforces review requirements for infrastructure and workflow changes
+This repository holds request forms and a published copy of the Sparked FHIR services'
+configuration. Passwords, tokens and keys are kept elsewhere. If you find one here, please
+report it as above.

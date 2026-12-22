@@ -1,366 +1,69 @@
 # Sparked FHIR Server Configuration
 
-> Infrastructure-as-Code for deploying and managing the Sparked FHIR Server (Smile CDR) on AWS EKS
-
-## Overview
+This repository has two uses:
 
-This repository manages the deployment and configuration of a multi-node Smile CDR FHIR server for the Sparked program. The server hosts multiple FHIR Implementation Guides (IGs) relevant to Australian healthcare standards.
-
-### Key Features
-
-- **Automated IG Deployment** - Request and deploy FHIR IGs through GitHub Issues
-- **Multi-Node Configuration** - Deploy to specific SmileCDR nodes (aucore, ereq)
-- **Automatic Validation** - Instant feedback on configuration changes
-- **Merge to Deploy** - Argo CD syncs `main` automatically, so merging a change deploys it
-- **Complete Audit Trail** - All changes tracked in git with issue references
-
-## Contents
-
-- [Service Catalogue](#service-catalogue) - request any change
-- [Quick Start](#quick-start) - ask for test data to be loaded or cleared
-- [Documentation](#documentation)
-- [Architecture](#architecture)
-- [Repository Structure](#repository-structure)
-- [How It Works](#how-it-works)
-- [For Developers](#for-developers)
-- [For Repo Admins](#for-repo-admins)
-- [Important Notes](#important-notes)
-- [CI/CD Setup](#cicd-setup)
-- [Troubleshooting](#troubleshooting)
-- [Support](#support)
-
-## Service Catalogue
-
-Every change to the Sparked FHIR Server is requested as a structured issue. Pick the
-offering that matches your need and click **Raise request**. Blank issues are disabled, so
-anything that does not fit a specific offering (a bug, a question, an idea, or a rollback)
-goes through **General / Bug / Question**.
-
-| Offering | What it's for | Automation | Target SLA | Raise request |
-|----------|---------------|------------|------------|---------------|
-| **IG Release** | Add an IG package version to the IG catalogue (`igs.yaml`): the FHIR server, tx.dev, Inferno | Semi-automated | 1 to 2 weeks | [Raise request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=01-ig-release-request.yml) |
-| **Configuration Change** | Change Smile CDR modules, endpoints, security, or settings | Manual | 1 to 3 weeks | [Raise request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=02-configuration-change.yml) |
-| **Operational Request** | Load or clear test data, refresh, restart, backup/restore | Manual | Hours to days | [Raise request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=03-operational-request.yml) |
-| **Terminology Content Change** | Add/remove/modify IG packages on tx.dev / tx.hl7 | Semi-automated | 1 to 2 weeks | [Raise request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=04-tx-content-change.yml) |
-| **SMART App / OIDC Registration** | Register a SMART on FHIR or backend OIDC client | Manual | 1 to 3 business days | [Raise request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=05-smart-app-registration.yml) |
-| **General / Bug / Question** | Anything not covered above, including rollback | Manual (triage) | Best-effort | [Raise request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=06-general-request.yml) |
-
-For per-offering detail, the request lifecycle, the label legend, and what happens after you
-submit, see **[docs/SERVICE-CATALOGUE.md](docs/SERVICE-CATALOGUE.md)**.
-
-## Quick Start
-
-### Load or clear test data
-
-Raise an [Operational Request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=03-operational-request.yml)
-and say what to load or clear, on which server and by when. The Sparked team reviews it, runs
-it and comments on the issue when it is done. Nothing runs automatically from the issue.
-
-## Documentation
-
-| Document | Purpose | Audience |
-|----------|---------|----------|
-| **[Service Catalogue](docs/SERVICE-CATALOGUE.md)** | Menu of every request type, its SLA, and what happens after you submit | Everyone |
-| **[Workflow Guide](docs/WORKFLOWS.md)** | Complete guide to all automated workflows | Everyone |
-| **[SMART App Registration](docs/SMART-APP-REGISTRATION.md)** | Register SMART on FHIR / OIDC clients | Developers/Participants |
-| **[Scripts README](scripts/README.md)** | How to use Python scripts locally | Developers/Admins |
-| **[Terraform Local Deploy](docs/terraform-local-deploy.md)** | Plan/apply the infrastructure from a workstation (terraform is local-only) | Admins |
-| **[IG Release Runbook](docs/runbooks/ig-release.md)** | Take a published IG version through every Sparked target (FHIR server, tx.dev, test data, Inferno), with a per-release tracking issue | Maintainers |
-
-## Architecture
-
-### Infrastructure Components
-
-- **Platform**: Smile CDR on AWS EKS (managed via Terraform)
-- **Database**: Aurora PostgreSQL Serverless V2 (0.5-4 ACU)
-- **Deployment**: Helm charts with custom configuration overlays
-- **DNS/Ingress**: Route53 with public ingress configuration
-
-### SmileCDR Nodes
-
-The FHIR nodes below make up the **Sparked Dev FHIR Server**, CSIRO-hosted on
-`smile.sparked-fhir.com`. This is not the HL7 AU reference server at `fhir.hl7.org.au`, which is
-a separate system (see [Governance](#governance)).
-
-| Node | Purpose | FHIR endpoint | Database Module |
-|------|---------|---------------|----------------|
-| `aucore` | AU Core node of the Sparked Dev FHIR Server | `smile.sparked-fhir.com/aucore/fhir/DEFAULT` | aucore |
-| `ereq` | eRequesting node of the Sparked Dev FHIR Server | `smile.sparked-fhir.com/ereq/fhir/DEFAULT` | ereq |
-| - | Cluster management | - | clustermgr |
-| - | FHIR persistence layer | - | persistence |
-| - | Audit logs | - | audit |
-| - | Transactions | - | transaction |
-
-### Current Implementation Guides
-
-The server currently hosts (see [smile/module-config/packages/](smile/module-config/packages/) for complete list):
-
-- **AU Core** - Australian Core FHIR profiles
-- **AU Base** - Australian Base FHIR profiles
-- **AU eRequesting** - Electronic requesting specifications
-- **AU Patient Summary** - Patient summary profiles
-- **IPS** - International Patient Summary
-
-## Repository Structure
-
-```
-sparked-server-configuration/
-├── .github/
-│   ├── ISSUE_TEMPLATE/          # Service catalogue request forms
-│   │   ├── config.yml                     # Chooser config (blank issues disabled)
-│   │   ├── 01-ig-release-request.yml
-│   │   ├── 02-configuration-change.yml
-│   │   ├── 03-operational-request.yml
-│   │   ├── 04-tx-content-change.yml
-│   │   ├── 05-smart-app-registration.yml
-│   │   └── 06-general-request.yml
-│   ├── labels.yml               # Label source of truth (synced by sync-labels.yml)
-│   └── workflows/               # GitHub Actions automation
-│       ├── issue-opened.yml            # Validates requests on creation
-│       ├── issue-labeled.yml           # Creates PRs automatically
-│       ├── pr-merged.yml               # Posts the post-merge deployment notice
-│       ├── validate-config.yml         # Validates config on PR
-│       ├── sync-labels.yml             # Syncs labels.yml (non-destructive)
-│       └── add-to-project.yml          # Adds new issues to the catalogue board
-├── docs/
-│   ├── SERVICE-CATALOGUE.md          # Catalogue of request types, SLAs, lifecycle
-│   ├── WORKFLOWS.md                  # Complete workflow guide
-│   ├── SMART-APP-REGISTRATION.md     # SMART/OIDC client registration guide
-│   └── confluence-connectathon-entry.md  # Content for Confluence connectathon pages
-├── scripts/                 # Python/shell automation (package sync, SMART clients, labels); see scripts/README.md
-├── smile/                   # Smile CDR's own configuration (ADR 0005)
-│   ├── module-config/       # SmileCDR node config, Helm values, and packages/ (one JSON per IG version)
-│   ├── deploy/              # mapped-files.yaml, generated by scripts/render_smile_mapped_files.py
-│   ├── terraform/           # Terraform for Smile's Aurora, IAM, secrets and generator jars (sdh-deps)
-│   └── tfvars/              # Example tfvars; the real sparkey.tfvars is gitignored
-└── terminology-servers/     # Helm values for the tx.dev and tx.hl7 terminology servers
-```
-
-> The `.github/` tree is listed in full because it drives the request automation. The other
-> directories are summarised to avoid drift; browse them directly for the current file list.
-
-## Key Files Explained
-
-### Configuration Files
-
-- **[smile/module-config/simplified-multinode.yaml](smile/module-config/simplified-multinode.yaml)** - Defines SmileCDR node behavior, endpoints, and which packages each node loads
-- **[smile/module-config/packages/](smile/module-config/packages/)** - JSON files specifying FHIR packages (name, version, install mode, dependencies)
-- **[smile/terraform/main.tf](smile/terraform/main.tf)** - Terraform configuration linking packages to Helm deployment
-- **[smile/module-config/users.json.tpl](smile/module-config/users.json.tpl)** - User accounts and permissions template
-
-### Automation Scripts & Tools
-
-- **[scripts/update_node_packages.py](scripts/update_node_packages.py)** - Safely updates simplified-multinode.yaml preserving formatting and comments
-
-## How It Works
-
-At a glance, an IG release request flows from issue to deployment like this:
-
-```
-Issue created → Catalogue preview → Admin approves (ready-for-automation)
-→ Catalogue PR auto-created (igs.yaml and what it renders) → Admin reviews & merges
-→ Deployment (the merge, for the smile target) → User verifies & closes
-```
-
-The preview and the PR are automated; request approval, PR review, and deployment
-verification are the human gates. Most versions need no request: the IG version watcher
-proposes each new version of a catalogued package itself. For the full lifecycle, per-offering behaviour, and the
-label legend, see **[docs/SERVICE-CATALOGUE.md](docs/SERVICE-CATALOGUE.md)** and
-**[docs/WORKFLOWS.md](docs/WORKFLOWS.md)**.
-
-## For Developers
-
-### Local Development
-
-```bash
-# Clone repository
-git clone https://github.com/aehrc/sparked-server-configuration.git
-cd sparked-server-configuration
-
-# Install Python dependencies
-pip install -r scripts/requirements.txt
-
-# Test config update (dry-run)
-python scripts/update_node_packages.py \
-  --action add \
-  --nodes aucore,ereq \
-  --package package-example.json \
-  --dry-run
-
-# Set up Terraform (see docs/terraform-local-deploy.md for the full deploy runbook)
-cd smile/terraform
-cp terraform.tfvars.example terraform.tfvars   # Edit with your values
-cp backend.hcl.example backend.hcl             # Edit with your S3 bucket
-terraform init -backend-config=backend.hcl
-
-# Review planned changes
-terraform plan
-
-# Validate configuration
-terraform validate
-cd ../..
-yamllint smile/module-config/*.yaml
-find smile/module-config/packages -name "*.json" -exec jq empty {} \;
-```
-
-> Terraform is applied **locally, not in CI**. For the full deploy procedure
-> (prerequisites, safety snapshot, plan review, apply, verification, rollback) see
-> [`docs/terraform-local-deploy.md`](docs/terraform-local-deploy.md). For recovering from
-> module/provider drift, see [`smile/terraform/REMEDIATION.md`](smile/terraform/REMEDIATION.md).
-> The live deployment's gitignored inputs (`smile/tfvars/sparkey.tfvars`,
-> `smile/terraform/backend-sparkey.hcl`) are kept in AWS Secrets Manager: fetch them with
-> `scripts/fetch-smile-tfvars.sh` (see [`docs/smile-deploy-inputs.md`](docs/smile-deploy-inputs.md)).
-
-### Reproducing this setup in your own AWS account
-
-This repository is intended to be a reusable pattern for running SmileCDR on
-AWS (EKS + Aurora) with issue-driven configuration automation. Everything that
-ties it to the Sparked program's infrastructure is externalized, so you can
-stand up your own instance:
-
-- All AWS-specific values are variables: `cdr_regcred_secret_arn`,
-  `smilecdr_iam_role_name` (see `smile/terraform/terraform.tfvars.example`) and the state
-  backend bucket (`smile/terraform/backend.hcl.example`). None are committed.
-- Fork the repo, supply your own values, point the Terraform backend at your own
-  state bucket, and `terraform apply` from your workstation against your own account.
-  `smile/terraform/main.tf` sets `helm_deploy = false` because an Argo CD Application
-  deploys the workload here (`docs/design/smile-to-argo.md`); set it to `true` to
-  have Terraform install the chart instead.
-- Credentials live in AWS Secrets Manager in your own account, not in this repository.
-
-You cannot deploy to the Sparked-hosted infrastructure from a fork: the state bucket is
-private, and no credentials are published here. Treat the concrete hostnames, ARNs, and account
-references in the docs as examples to replace with your own.
-
-### Testing Workflows Locally
-
-```bash
-# Install GitHub CLI
-brew install gh
-gh auth login
-
-# Test validation workflow (validate-ig job)
-gh workflow run issue-opened.yml -f issue_number=123 -f job_type=validate-ig
-
-# Test PR creation workflow (create-ig-pr job)
-gh workflow run issue-labeled.yml -f issue_number=123 -f job_type=create-ig-pr
-
-# View workflow logs
-gh run list --workflow=issue-opened.yml
-gh run view <run-id> --log
-```
-
-## For Repo Admins
-
-### Daily Operations
-
-1. **Monitor new issues** - Review and validate requests
-2. **Approve automation** - Add `ready-for-automation` label when ready
-3. **Review auto-PRs** - Check configuration before merging
-4. **Merge outside a freeze** - The merge deploys it; the issue is labelled `deployed` once the server has been checked
-5. **Monitor verification** - Ensure requesters verify deployments
-6. **Close issues** - When verified and complete
-
-### Common Admin Tasks
-
-**Update simplified-multinode.yaml manually:**
-```bash
-# Add package to nodes
-python scripts/update_node_packages.py \
-  --action add \
-  --nodes aucore,ereq \
-  --package package-international-patient-summary-2.0.1.json
-
-# Remove package from nodes
-python scripts/update_node_packages.py \
-  --action remove \
-  --nodes aucore \
-  --package package-old-version.json
-```
-
-**Rollback a deployment:**
-1. Create new issue with Request Type: "Rollback"
-2. Specify previous version
-3. Follow normal workflow
-4. Old version replaces new version
-
-## Important Notes
-
-### This is NOT a Reference Implementation
-
-- This server is specific to the Sparked program
-- Configuration reflects Sparked program requirements
-- For reference implementations, see HL7 or official FHIR resources
-
-### Governance
-
-- **ADR Required** for significant technical decisions (new modules, major config changes)
-- **Decision Makers**: DTR, Brett Esler
-- **ADR Timeline**: Add 1-2 weeks to implementation timeline
-
-#### HL7-hosted reference environments (elevated approval)
-
-Two environments are HL7-hosted reference systems, separate from the CSIRO-hosted Sparked
-dev nodes on `smile.sparked-fhir.com`, and require higher scrutiny:
-
-| Environment | What it is | Managed here? |
-|-------------|------------|---------------|
-| `fhir.hl7.org.au` | The official HL7 AU FHIR reference server | Not an automation target; changes are out of band |
-| `tx.hl7` (`synd.tx.hl7.org.au`) | The HL7 AU terminology reference server | Yes, via the Terminology Content offering (`tx-hl7-helm-values.yaml`) |
-
-Any request that changes one of these environments must be labelled **`needs:hl7-approval`**
-and receive **Brett Esler's** sign-off before it is `approved` or `ready-for-automation`.
-This is a documented process gate: reviewers must not approve or arm automation on such a
-request until that sign-off is recorded on the issue. The CSIRO Sparked dev nodes (`aucore`,
-`ereq`) follow the normal workflow.
-
-### SLA Expectations
-
-- Best-effort for non-production environments
-- Production changes require testing in dev/staging first
-- All deployments must be verified by requestor
-
-## CI/CD Setup
-
-The workflows here answer requests, prepare catalogue pull requests and check the files. None of
-them connects to a Sparked server or holds a server credential. Terraform is applied from a
-workstation, not in CI.
-
-Adding new issues to a project board is optional and is not set up; until it is, that workflow
-does nothing.
-
-## Communication Channels
-
-| Channel | Used For |
-|---------|----------|
-| **GitHub Issues** | Request tracking, technical discussions, status updates |
-| **GitHub PRs** | Code review, configuration changes |
-| **Zulip** | Public release announcements, stakeholder notifications |
-
-## Troubleshooting
-
-### Common Issues
-
-**Q: The IG request preview says "Tick at least one target"**
-- A: Edit the issue and tick at least one target checkbox
-
-**Q: PR not created after adding ready-for-automation label**
-- A: The issue has a comment with the reasons and the `needs-manual-intervention` label; correct the request and apply the label again
-
-👉 **[See Complete Troubleshooting Guide](docs/WORKFLOWS.md#troubleshooting)**
-
-## Support
-
-- **Questions, bugs, feature requests:** raise a [General / Bug / Question](https://github.com/aehrc/sparked-server-configuration/issues/new?template=06-general-request.yml) and pick the matching category (blank issues are disabled)
-- **Any other change:** use the [Service Catalogue](#service-catalogue)
-- **Questions in chat:** ask in team Zulip
-- **Workflow Help:** Check [WORKFLOWS.md](docs/WORKFLOWS.md)
-- **Script Help:** Check [scripts/README.md](scripts/README.md)
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+- **Ask for a change** to the Sparked FHIR services, with a request form.
+- **See how the services are set up**, in a published copy of their configuration.
+
+## Ask for a Change
+
+Pick the request that fits and fill in its form. For a bug, a question, an idea or a rollback,
+use General.
+
+| Request | What it is for | Usual time |
+|---------|----------------|------------|
+| [IG release](https://github.com/aehrc/sparked-server-configuration/issues/new?template=01-ig-release-request.yml) | Add a version of a FHIR Implementation Guide | 1 to 2 weeks |
+| [Configuration change](https://github.com/aehrc/sparked-server-configuration/issues/new?template=02-configuration-change.yml) | Change how the FHIR server is set up | 1 to 3 weeks |
+| [Operational request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=03-operational-request.yml) | Load or clear test data, or ask for maintenance | Hours to days |
+| [Terminology content](https://github.com/aehrc/sparked-server-configuration/issues/new?template=04-tx-content-change.yml) | Change what a terminology server holds | 1 to 2 weeks |
+| [SMART app registration](https://github.com/aehrc/sparked-server-configuration/issues/new?template=05-smart-app-registration.yml) | Register a SMART on FHIR or OIDC client | 1 to 3 business days |
+| [General](https://github.com/aehrc/sparked-server-configuration/issues/new?template=06-general-request.yml) | Report a bug, ask a question or request a rollback | Best effort |
+
+### What happens next
+
+1. You get a comment confirming that the request was received.
+2. The Sparked team reviews it and replies on the issue, with any questions.
+3. The team does the work. Nothing runs automatically from an issue.
+4. The team comments when it is done. You check the result and say whether it works.
+
+The [service catalogue](docs/SERVICE-CATALOGUE.md) describes each request and what the labels mean.
+
+## See What Is Running
+
+These files are a published copy. The Sparked team maintains them elsewhere and publishes them
+here, so an edit made here would be overwritten. To change one, raise a request.
+
+| Path | What it holds |
+|------|---------------|
+| [`igs.yaml`](igs.yaml) | The IG versions each service should have. [`igs.json`](igs.json) is the same list for programs. |
+| [`events/`](events/) | The dates and details of each event |
+| [`docs/participants/`](docs/participants/) | The guide for each event's participants |
+| [`smile/`](smile/) | The FHIR server's configuration |
+| [`ig-packages/`](ig-packages/) | IG packages that are not on packages.fhir.org |
+| [`docs/adr/`](docs/adr/) | Why the main decisions were made |
+
+## The Services
+
+| Service | Address |
+|---------|---------|
+| Sparked Dev FHIR Server | `https://smile.sparked-fhir.com/aucore/fhir/DEFAULT` |
+| Sparked terminology server | `https://tx.dev.hl7.org.au/fhir` |
+| Inferno test site | `https://inferno.hl7.org.au` |
+
+The Sparked Dev FHIR Server is hosted by CSIRO for the Sparked program. It is not a reference
+implementation, and it is separate from the HL7 AU reference server at `fhir.hl7.org.au`. A
+change to a system that HL7 Australia hosts needs its agreement first.
+
+To connect an app, see the [SMART App Registration Guide](docs/SMART-APP-REGISTRATION.md).
+
+## Help
+
+- Ask a quick question in the
+  [Sparked FHIR Server topic](https://chat.fhir.org/#narrow/channel/179173-australia/topic/Sparked.20FHIR.20Server)
+  on the FHIR Zulip.
+- Report a security problem privately, as [SECURITY.md](SECURITY.md) describes.
+- To suggest a change to the forms or these pages, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-This project is licensed under the Apache License 2.0 - see [LICENSE](LICENSE) for details.
+Apache License 2.0. See [LICENSE](LICENSE).
