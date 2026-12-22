@@ -17,7 +17,7 @@ This repository manages the deployment and configuration of a multi-node Smile C
 ## Contents
 
 - [Service Catalogue](#service-catalogue) - request any change
-- [Quick Start](#quick-start) - load or clear test data
+- [Quick Start](#quick-start) - ask for test data to be loaded or cleared
 - [Documentation](#documentation)
 - [Architecture](#architecture)
 - [Repository Structure](#repository-structure)
@@ -40,9 +40,9 @@ goes through **General / Bug / Question**.
 |----------|---------------|------------|------------|---------------|
 | **IG Release** | Add an IG package version to the IG catalogue (`igs.yaml`): the FHIR server, tx.dev, Inferno | Semi-automated | 1 to 2 weeks | [Raise request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=01-ig-release-request.yml) |
 | **Configuration Change** | Change Smile CDR modules, endpoints, security, or settings | Manual | 1 to 3 weeks | [Raise request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=02-configuration-change.yml) |
-| **Operational Request** | Load test data, expunge, refresh, restart, backup/restore | Semi-automated | Hours to days | [Raise request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=03-operational-request.yml) |
+| **Operational Request** | Load or clear test data, refresh, restart, backup/restore | Manual | Hours to days | [Raise request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=03-operational-request.yml) |
 | **Terminology Content Change** | Add/remove/modify IG packages on tx.dev / tx.hl7 | Semi-automated | 1 to 2 weeks | [Raise request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=04-tx-content-change.yml) |
-| **SMART App / OIDC Registration** | Register a SMART on FHIR or backend OIDC client | Semi-automated | 1 to 3 business days | [Raise request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=05-smart-app-registration.yml) |
+| **SMART App / OIDC Registration** | Register a SMART on FHIR or backend OIDC client | Manual | 1 to 3 business days | [Raise request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=05-smart-app-registration.yml) |
 | **General / Bug / Question** | Anything not covered above, including rollback | Manual (triage) | Best-effort | [Raise request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=06-general-request.yml) |
 
 For per-offering detail, the request lifecycle, the label legend, and what happens after you
@@ -52,17 +52,9 @@ submit, see **[docs/SERVICE-CATALOGUE.md](docs/SERVICE-CATALOGUE.md)**.
 
 ### Load or clear test data
 
-This is the one common task that does not need an issue. For everything else, pick an
-offering in the [Service Catalogue](#service-catalogue) above.
-
-**Via GitHub Actions (recommended):**
-1. Go to **Actions** -> **Manage Test Data** -> **Run workflow**
-2. Select operation: `clear-and-load-aucore`, `clear-and-load-ereq`, `clear-and-load-aucore-and-ereq`, or `clear-and-expunge`
-3. Optionally enable dry run to preview changes first
-
-**Via issue request:** raise an [Operational Request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=03-operational-request.yml), then an admin approves it (`approved` label) and the data loads automatically.
-
-Test data management is powered by the [`sparked-test-data-loader`](https://github.com/aehrc/sparked-test-data-loader) Go tool.
+Raise an [Operational Request](https://github.com/aehrc/sparked-server-configuration/issues/new?template=03-operational-request.yml)
+and say what to load or clear, on which server and by when. The Sparked team reviews it, runs
+it and comments on the issue when it is done. Nothing runs automatically from the issue.
 
 ## Documentation
 
@@ -87,9 +79,8 @@ Test data management is powered by the [`sparked-test-data-loader`](https://gith
 ### SmileCDR Nodes
 
 The FHIR nodes below make up the **Sparked Dev FHIR Server**, CSIRO-hosted on
-`smile.sparked-fhir.com` and sharing the CSIRO credentials used by the automation. This is
-not the HL7 AU reference server at `fhir.hl7.org.au`, which is a separate system (see
-[Governance](#governance)).
+`smile.sparked-fhir.com`. This is not the HL7 AU reference server at `fhir.hl7.org.au`, which is
+a separate system (see [Governance](#governance)).
 
 | Node | Purpose | FHIR endpoint | Database Module |
 |------|---------|---------------|----------------|
@@ -128,11 +119,6 @@ sparked-server-configuration/
 │       ├── issue-opened.yml            # Validates requests on creation
 │       ├── issue-labeled.yml           # Creates PRs automatically
 │       ├── pr-merged.yml               # Posts the post-merge deployment notice
-│       ├── reload-ig-config.yml        # Loads packages by hand after the roll; dry run by default
-│       ├── load-test-data.yml          # Load FHIR test data to a node
-│       ├── clear-test-data.yml         # Clear FHIR test data from a node
-│       ├── manage-test-data.yml        # Common test data operations (clear+load, expunge)
-│       ├── register-smart-clients.yml  # Register SMART/OIDC clients
 │       ├── validate-config.yml         # Validates config on PR
 │       ├── sync-labels.yml             # Syncs labels.yml (non-destructive)
 │       └── add-to-project.yml          # Adds new issues to the catalogue board
@@ -164,8 +150,6 @@ sparked-server-configuration/
 
 ### Automation Scripts & Tools
 
-- **[sparked-test-data-loader](https://github.com/aehrc/sparked-test-data-loader)** - Go tool for loading and clearing FHIR test data (used by workflows)
-- **[scripts/sync_packages.py](scripts/sync_packages.py)** - Core package synchronization logic (install/update/remove packages on SmileCDR nodes)
 - **[scripts/update_node_packages.py](scripts/update_node_packages.py)** - Safely updates simplified-multinode.yaml preserving formatting and comments
 
 ## How It Works
@@ -195,16 +179,6 @@ cd sparked-server-configuration
 
 # Install Python dependencies
 pip install -r scripts/requirements.txt
-
-# Set credentials (for testing deployment scripts)
-export SMILECDR_BASE_URL="https://smile.sparked-fhir.com"
-export SMILECDR_AUTH_BASIC="your_base64_credentials"
-
-# Test package sync (dry-run)
-python scripts/sync_packages.py \
-  --nodes aucore \
-  --source config \
-  --dry-run
 
 # Test config update (dry-run)
 python scripts/update_node_packages.py \
@@ -245,20 +219,17 @@ ties it to the Sparked program's infrastructure is externalized, so you can
 stand up your own instance:
 
 - All AWS-specific values are variables: `cdr_regcred_secret_arn`,
-  `smilecdr_iam_role_name` (see `smile/terraform/terraform.tfvars.example`), the state
-  backend bucket (`smile/terraform/backend.hcl.example`), and `AWS_ACCOUNT_ID` /
-  `AWS_OIDC_ROLE_ARN` / `ECR_PULL_ROLE_ARN` as GitHub repository variables. None are committed.
+  `smilecdr_iam_role_name` (see `smile/terraform/terraform.tfvars.example`) and the state
+  backend bucket (`smile/terraform/backend.hcl.example`). None are committed.
 - Fork the repo, supply your own values, point the Terraform backend at your own
   state bucket, and `terraform apply` from your workstation against your own account.
   `smile/terraform/main.tf` sets `helm_deploy = false` because an Argo CD Application
   deploys the workload here (`docs/design/smile-to-argo.md`); set it to `true` to
   have Terraform install the chart instead.
-- Credentials live in AWS Secrets Manager and GitHub Actions secrets in your own
-  org, not in this repository.
+- Credentials live in AWS Secrets Manager in your own account, not in this repository.
 
-You cannot deploy to the Sparked-hosted infrastructure from a fork: the OIDC role
-trust policy is scoped to the upstream repository, the state bucket is private, and
-no credentials are published here. Treat the concrete hostnames, ARNs, and account
+You cannot deploy to the Sparked-hosted infrastructure from a fork: the state bucket is
+private, and no credentials are published here. Treat the concrete hostnames, ARNs, and account
 references in the docs as examples to replace with your own.
 
 ### Testing Workflows Locally
@@ -286,23 +257,11 @@ gh run view <run-id> --log
 1. **Monitor new issues** - Review and validate requests
 2. **Approve automation** - Add `ready-for-automation` label when ready
 3. **Review auto-PRs** - Check configuration before merging
-4. **Merge outside a freeze** - The merge deploys it; after the roll, a Re/load IG Packages dry run checks drift and the issue is labelled `deployed`
+4. **Merge outside a freeze** - The merge deploys it; the issue is labelled `deployed` once the server has been checked
 5. **Monitor verification** - Ensure requesters verify deployments
 6. **Close issues** - When verified and complete
 
 ### Common Admin Tasks
-
-**Manually deploy packages** (only after the roll that follows a merge has finished, never during it; dry run first):
-```bash
-# Via GitHub Actions
-Actions → "Re/load IG Packages" → Run workflow
-
-# Via script locally
-python scripts/sync_packages.py \
-  --nodes aucore,ereq \
-  --source config \
-  --dry-run  # Remove for actual deployment
-```
 
 **Update simplified-multinode.yaml manually:**
 ```bash
@@ -363,32 +322,12 @@ request until that sign-off is recorded on the issue. The CSIRO Sparked dev node
 
 ## CI/CD Setup
 
-The following GitHub configuration is required for CI/CD workflows:
+The workflows here answer requests, prepare catalogue pull requests and check the files. None of
+them connects to a Sparked server or holds a server credential. Terraform is applied from a
+workstation, not in CI.
 
-### Repository Variables (Settings > Secrets and variables > Actions > Variables)
-
-| Variable | Description |
-|----------|-------------|
-| `AWS_OIDC_ROLE_ARN` | ARN of the IAM role for GitHub Actions AWS OIDC federation. Its trust policy must be scoped to this repository (and a specific ref/environment) so no fork or pull request can assume it. |
-| `ECR_PULL_ROLE_ARN` | ARN of the IAM role the Load Test Data and Clear Test Data workflows assume through OIDC to pull the `sparked-test-data-loader` image from ECR. The role can only pull that image. |
-| `AWS_ACCOUNT_ID` | AWS account ID, used to build the test-data loader ECR image reference. Parameterized so the account ID is not hardcoded in the public repo. |
-| `CATALOGUE_PROJECT_URL` | (optional) URL of the service-catalogue GitHub Project; set to enable auto-adding new issues to the board |
-
-> **Nothing here deploys from CI.** The Smile CDR workload is the Argo CD
-> Application `smilecdr` in `aehrc/sparked-argo`, which reads `smile/module-config/` and
-> `smile/deploy/` from `main` and syncs automatically: a merge there is the
-> deploy, and the pod rolls within minutes. Terraform (Aurora, IAM,
-> secrets, generator jars; `helm_deploy = false`) is applied from a workstation:
-> running `terraform plan`/`apply` in a public repository's CI would publish plan
-> output (secret ARNs, resource IDs, topology). Both paths are in
-> [`docs/sparkey-deploy-runbook.md`](docs/sparkey-deploy-runbook.md).
-
-### Repository Secrets (Settings > Secrets and variables > Actions > Secrets)
-
-| Secret | Description |
-|--------|-------------|
-| `CSIRO_FHIR_AUTH_64` | Base64-encoded SmileCDR API credentials |
-| `ADD_TO_PROJECT_PAT` | (optional) PAT with Projects read/write, used with `CATALOGUE_PROJECT_URL` to add issues to the board |
+Adding new issues to a project board is optional and is not set up; until it is, that workflow
+does nothing.
 
 ## Communication Channels
 
@@ -407,12 +346,6 @@ The following GitHub configuration is required for CI/CD workflows:
 
 **Q: PR not created after adding ready-for-automation label**
 - A: The issue has a comment with the reasons and the `needs-manual-intervention` label; correct the request and apply the label again
-
-**Q: Package deployment fails**
-- A: Check SmileCDR logs, verify package exists in registry, and only outside an event try force_reinstall=true (it uninstalls first, so it is an install on an expunge)
-
-**Q: Test data load excludes files I need**
-- A: Load Test Data skips the `vendor-demonstrator` and `au-erequesting` folders by default (`au-erequesting` cannot load on `aucore`). Run Manage Test Data with your own `exclude_patterns` to change that.
 
 👉 **[See Complete Troubleshooting Guide](docs/WORKFLOWS.md#troubleshooting)**
 

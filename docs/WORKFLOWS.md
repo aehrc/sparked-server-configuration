@@ -4,14 +4,13 @@
 
 ## Overview
 
-This repository uses GitHub Actions workflows to automate FHIR Implementation Guide deployments, configuration changes, and operational tasks.
+This repository uses GitHub Actions workflows to answer requests and to prepare changes to the
+IG catalogue. Server operations, such as loading test data, registering SMART clients and
+installing packages, are run by the Sparked team and not by a workflow here.
 
 ## Table of Contents
 
 - [IG Release Workflow](#ig-release-workflow)
-- [Test Data Management](#test-data-management)
-- [SMART Client Registration](#smart-client-registration)
-- [Manual Package Deployment](#manual-package-deployment)
 - [For Requestors](#for-requestors)
 - [For Repo Admins](#for-repo-admins)
 
@@ -109,9 +108,7 @@ within about 2 minutes, and the new pod installs the packages from its seed conf
 starts. It can take up to 20 minutes to be ready, and the old pod serves until then
 ([runbook step 2.4](runbooks/ig-release.md#step-2-4)). In a freeze the automated sync is
 held, so a merge ships only with a manual sync, or by itself when the freeze ends. After
-the roll a repo admin runs the step 2.4 checks, including a read-only `Re/load IG
-Packages` dry run that lists package drift both ways, runs it live only if that dry run
-shows a missing version (never during the roll), and then labels the issue `deployed`.
+the roll a repo admin checks the server and then labels the issue `deployed`.
 
 #### Step 7: Verification
 
@@ -133,7 +130,7 @@ Argo CD syncs the Smile workload (the `smilecdr` Application) from `main` on its
 - **Downtime**: none expected (the old pod serves until the new one is ready)
 
 ### After the roll
-Once the roll has finished (one pod, Ready), a repo admin checks the node, including a read-only "Re/load IG Packages" dry run that lists package drift both ways, and then labels this issue `deployed`. A live "Re/load IG Packages" run follows only if the post-roll dry run shows a missing package version, and never during the roll: the new pod is already installing the same packages, and a second install stacked on top of it is unsafe.
+Once the roll has finished, a repo admin checks the node and then labels this issue `deployed`.
 
 ### Event freezes
 During an event change freeze the automated sync is held, so a merge to `smile/module-config/` or `smile/deploy/` ships only with a manual sync, or by itself when the freeze ends. That is why such merges are not made during a freeze, except a fix for an outage.
@@ -211,191 +208,6 @@ well, with the step each one bites in.
 
 ---
 
-## Test Data Management
-
-Test data loading and clearing is powered by the [`sparked-test-data-loader`](https://github.com/aehrc/sparked-test-data-loader) Go tool.
-
-### Common Operations (Manage Test Data Workflow)
-
-For common multi-step operations, use the **Manage Test Data** workflow:
-
-1. Go to **Actions** → **Manage Test Data**
-2. Click **Run workflow**
-3. Select an operation:
-
-| Operation | What it does |
-|-----------|-------------|
-| `clear-and-load-aucore` | Wipe all + expunge aucore, then load test data |
-| `clear-and-load-ereq` | Wipe all + expunge ereq, then load test data |
-| `clear-and-load-aucore-and-ereq` | Clear + load both nodes in parallel |
-| `clear-and-expunge` | Wipe all + expunge a selected node (no reload) |
-
-4. Optionally enable **Dry Run** to preview changes
-5. Click **Run workflow**
-
-### Loading Test Data
-
-#### Via Workflow (Quick)
-
-1. Go to **Actions** → **Load Test Data** → **Run workflow**
-2. Select the target node and options
-3. Click **Run workflow**
-
-#### Via Issue Request
-
-1. Go to [Issues → New Issue](../../issues/new/choose)
-2. Select **"Operational Request"**
-3. Fill out:
-   - **Operation Type**: Load test data
-   - **Data Source**: URL to test data repository
-   - **Upload Mode**: individual or transaction
-   - **Business Justification**: Why you need this data
-4. Admin approves (`approved` label)
-5. Data loads automatically via the `sparked-test-data-loader` tool
-
-#### Verification
-
-You'll receive:
-```markdown
-Test Data Load Complete
-
-- Total Files: 150
-- Succeeded: 148
-- Failed: 2
-- Duration: 120s
-
-Please verify the data has been loaded as expected.
-```
-
-### Clearing Test Data
-
-1. Go to **Actions** → **Clear Test Data** → **Run workflow**
-2. Select:
-   - **Delete mode**: `targeted` (match test data files) or `wipe-all` (everything)
-   - **Target node**: aucore, ereq
-   - **Expunge**: Enable for physical removal (not just soft-delete)
-3. Click **Run workflow**
-
-### Local CLI Usage
-
-See [scripts/README.md](../scripts/README.md) for local CLI examples including:
-- Clear + expunge a node
-- Clear + reload AU Core or eRequesting data
-- Load to multiple nodes
-- Dry run previews
-
----
-
-## SMART Client Registration
-
-Register SMART on FHIR / OIDC clients on the aucore node for app developers and connectathon participants.
-
-See the **[SMART App Registration Guide](SMART-APP-REGISTRATION.md)** for full details.
-
-### Quick Start (Requestors)
-
-**Goal:** Register a SMART on FHIR client on the aucore node
-
-**Time:** ~5 minutes (automated)
-
-#### Step 1: Create Issue
-
-1. Go to [Issues > New Issue](../../issues/new/choose)
-2. Select **"SMART App Client Registration"**
-3. Fill out:
-   - **Client ID**: Unique identifier (e.g., `my-smart-app`)
-   - **Client Name**: Human-readable name
-   - **Client Type**: SMART App Launch (for interactive apps) or Backend Service (for server-to-server)
-   - **Redirect URIs**: Your app's callback URLs (SMART App Launch only)
-   - **Scopes**: Space-separated scopes
-4. Submit the issue
-
-#### Step 2: Admin Review & Approval
-
-Admin reviews and adds `ready-for-automation` label.
-
-#### Step 3: Automated Registration
-
-- Client is registered via the SmileCDR Admin JSON API (~1 minute)
-- Results with endpoint URLs posted to your issue
-- For Backend Service clients, the secret is communicated out-of-band
-
-### Connectathon Bulk Registration
-
-For connectathon events with many participants:
-
-1. Go to **Actions** > **Register SMART Clients** > **Run workflow**
-2. Select mode: `bulk-connectathon`
-3. Enable **Dry Run** first to preview
-4. Run again without dry run to register all 10 pre-configured clients
-5. Distribute client IDs to participants
-
-Pre-configured clients are defined in `smile/module-config/connectathon-clients.json`.
-
-### User Management
-
-SMART App Launch clients require user accounts for the authorization flow. Users are managed via the `manage_smart_users.py` script.
-
-#### Create Connectathon Users (Bulk)
-
-```bash
-export CSIRO_FHIR_AUTH_64="your_credentials"
-
-# Preview
-python scripts/manage_smart_users.py \
-  --bulk --users-file smile/module-config/connectathon-users.json --dry-run
-
-# Create all users
-python scripts/manage_smart_users.py \
-  --bulk --users-file smile/module-config/connectathon-users.json
-```
-
-Pre-configured users are defined in `smile/module-config/connectathon-users.json`.
-
-#### Create a Single User
-
-```bash
-python scripts/manage_smart_users.py \
-  --username participant-01 \
-  --given-name Participant \
-  --family-name One \
-  --permissions read-only \
-  --practitioner-id guthrie-aaron
-```
-
-Passwords are auto-generated and printed to the console. Distribute credentials securely to participants.
-
-See **[SMART App Registration Guide](SMART-APP-REGISTRATION.md)** for full admin operations cheat sheet.
-
----
-
-## Manual Package Deployment
-
-### For Admins: Deploy Packages Manually
-
-If you need to deploy packages outside of the automated workflow:
-
-1. Go to **Actions** → **"Reload IG Packages for SmileCDR Nodes"**
-2. Click **"Run workflow"**
-3. Configure:
-   - **Base URL**: `https://smile.sparked-fhir.com` (default)
-   - **Nodes**: `aucore,ereq` or `all`
-   - **Package Source**:
-     - `config` - Read from simplified-multinode.yaml (recommended)
-     - `packages-dir` - Load all JSON files from packages/
-     - `custom` - Provide custom JSON
-   - **Dry Run**: `true` (test first) or `false` (deploy)
-   - **Force Reinstall**: `false` (skip installed) or `true` (reinstall all)
-4. Click **"Run workflow"**
-
-The workflow will:
-- Read package configurations
-- Compare with installed packages on each node
-- Install/update packages as needed
-- Post results (if issue number provided)
-
----
-
 ## For Requestors
 
 ### What You Can Request
@@ -460,13 +272,7 @@ Track your request through these stages:
 4. **With the smile target, wait for the roll**
    - Merge outside an event freeze: the merge is the deploy, and Argo CD rolls Smile
      within about 2 minutes (up to 20 minutes for the new pod to be ready)
-   - The new pod installs the packages from its seed config; do not run `Re/load IG
-     Packages` during the roll
-   - After the roll, run the step 2.4 checks, including a `Re/load IG Packages` dry run
-     (`package_source: config`), which lists drift both ways; run it live, without
-     `issue_number`, only if that dry run shows a missing version
-     ([runbook step 2.4](runbooks/ig-release.md#step-2-4)). With `issue_number`, a
-     successful live run labels the request `deployed` before the checks have run
+   - The new pod installs the packages from its seed config
    - Then, once the checks pass, mark the request deployed:
      `gh issue edit <N> --add-label deployed --remove-label in-progress`
 
@@ -476,46 +282,6 @@ Track your request through these stages:
    - Tick the matching boxes on the IG version's
      [tracking issue](runbooks/ig-release.md#step-0-2), which carries the release on to
      test data and Inferno
-
-### Processing Test Data Requests
-
-1. **Review the request**
-   - Verify data source is legitimate
-   - Check upload mode makes sense
-   - Confirm environment is correct
-
-2. **Approve**
-   - Add label: `approved`
-   - Workflow triggers automatically
-
-3. **Or use Manage Test Data workflow directly**
-   - Go to **Actions** → **Manage Test Data** → **Run workflow**
-   - Select the appropriate operation (e.g., `clear-and-load-aucore`)
-   - Use dry run first to preview changes
-
-4. **Monitor execution**
-   - Check workflow logs and GitHub Actions step summary
-   - Verify completion
-   - Note: the `vendor-demonstrator` and `au-erequesting` folders are excluded by default; the Starting comment on the issue lists the folders a load skipped
-
-5. **Confirm with requester**
-   - Ask them to verify data loaded correctly
-   - Close when confirmed
-
-### Manual Deployment Scenarios
-
-**When to use manual deployment:**
-- Testing configuration changes
-- Troubleshooting package issues
-- Loading packages for multiple nodes at once
-- Force reinstalling packages
-
-**Steps:**
-1. Go to Actions → "Re/load IG Packages" (never while Argo CD is rolling Smile after a merge)
-2. Run workflow with appropriate settings, dry run first
-3. Monitor logs
-4. Verify packages installed
-5. Update related issue if applicable
 
 ### Troubleshooting
 
@@ -545,8 +311,6 @@ Track your request through these stages:
 - Check SmileCDR logs
 - Verify network connectivity
 - Confirm package exists in registry
-- Try with `force_reinstall=true` only outside an event: a force reinstall uninstalls
-  the version first, so it is an install on an expunge (#92)
 
 **Package not found:**
 - Verify package name and version
@@ -564,24 +328,6 @@ Track your request through these stages:
 | `issue-opened.yml` (job: `validate-ig`) | Issue created/edited with `ig-release` label | Previews the catalogue change (`scripts/ig_request.py --dry-run`) |
 | `issue-labeled.yml` (job: `create-ig-pr`) | Issue labeled `ready-for-automation` | Opens the catalogue PR (`igs.yaml`, `igs.json`, the Smile seed) |
 | `pr-merged.yml` | PR merged | Posts the post-merge deployment notice (the merge is the deploy; nothing is dispatched) |
-| `reload-ig-config.yml` | Manual or workflow_call | Re/loads packages on a running node; by hand, only after the post-merge roll |
-| `load-test-data.yml` | Manual or workflow_call | Loads FHIR test data to a node |
-| `clear-test-data.yml` | Manual or workflow_call | Clears FHIR test data from a node |
-| `manage-test-data.yml` | Manual | Common multi-step operations (clear+load, expunge) |
-| `register-smart-clients.yml` | Manual, workflow_call, or issue label | Registers SMART/OIDC clients on aucore node |
-
-### Workflow Inputs
-
-**reload-ig-config.yml:**
-- `base_url`: SmileCDR base URL (default: https://smile.sparked-fhir.com)
-- `nodes`: Comma-separated list or "all" (default: aucore)
-- `package_source`: config, packages-dir, or custom (default: config)
-- `custom_packages`: JSON array of packages (for custom source)
-- `dry_run`: true/false (default: true)
-- `force_reinstall`: true/false (default: false)
-- `skip_uninstall`: true/false (default: false); true installs what is missing and removes
-  nothing, which is what a live run after a release uses
-- `issue_number`: Optional issue number to post results to
 
 ---
 

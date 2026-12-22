@@ -12,10 +12,9 @@
 # it by hand (gh label delete <name>) once no open issue or PR still carries it.
 #
 # Retired labels:
+#   auto-registered: SMART clients are registered by the Sparked team, not from the issue.
 #   deploy-immediately (2026-11-27): no automation reads it. Merging an IG release PR is
-#   the deploy since the Argo CD Application smilecdr syncs main automatically
-#   (2026-11-26), and dispatching Re/load IG Packages at the merge stacked a second
-#   install on the new pod's seed install (docs/runbooks/ig-release.md, step 2.3).
+#   the deploy, so there is no separate deployment to request.
 
 # Request Types
 - name: "ig-release"
@@ -28,7 +27,7 @@
 
 - name: "operations"
   color: "5319e7"
-  description: "Operational request (data load, expunge, etc.)"
+  description: "Operational request (test data, maintenance, etc.)"
 
 - name: "tx-content"
   color: "006b75"
@@ -136,7 +135,3 @@
 - name: "smart-client"
   color: "d876e3"
   description: "SMART App / OIDC client registration request"
-
-- name: "auto-registered"
-  color: "1d76db"
-  description: "Client has been automatically registered on SmileCDR"

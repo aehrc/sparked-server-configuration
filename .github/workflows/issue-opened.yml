@@ -145,7 +145,7 @@ jobs:
               message += '5. ▶️  **Execution** - Operation will be performed with monitoring\n';
               message += '6. ✅ **Verification** - Results verified against your verification plan\n';
               message += '7. 📣 **Completion notice** - Notification sent on Zulip\n\n';
-              message += '**For destructive operations** (expunge/delete), additional approval may be required.';
+              message += '**For operations that delete data**, additional approval may be required.';
             } else if (issueType === 'tx-content') {
               message += '## Next Steps for Terminology Server Content Change\n\n';
               message += '1. **Request received** - Your request is now in the queue\n';

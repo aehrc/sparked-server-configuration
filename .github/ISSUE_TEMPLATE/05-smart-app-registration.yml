@@ -13,9 +13,7 @@ body:
 
         **Two client types are supported:**
         - **SMART App Launch**: For interactive apps (EHR launch, standalone launch). Public client with PKCE, no secret required.
-        - **Backend Service**: For system-to-system integration (no user interaction). Confidential client with auto-generated secret.
-
-        **Coming to the HL7 Australia WGM and Melbourne FHIR Connectathon (8 to 10 December 2026)?** Read the [participant guide](https://github.com/aehrc/sparked-server-configuration/blob/main/docs/participants/2026-12-melbourne.md) first. Sandboxes are not offered at this event. There is a shared, read-only SMART App Launch client, `connectathon-2026-12`, with a shared login user; the guide's [Shared SMART App Launch client](https://github.com/aehrc/sparked-server-configuration/blob/main/docs/participants/2026-12-melbourne.md#shared-smart-app-launch-client) section lists its redirect URIs and scopes. If your app needs another redirect URI during the event, asking in the [Sparked FHIR Server topic on Zulip](https://chat.fhir.org/#narrow/channel/179173-australia/topic/Sparked.20FHIR.20Server) is faster than this form.
+        - **Backend Service**: For system-to-system integration (no user interaction). Confidential client with a secret.
 
   - type: input
     id: client-id
@@ -119,9 +117,8 @@ body:
         The tenant (data partition) your client is scoped to.
 
         **Enter the tenant name on its own, nothing else** (letters, digits, `-` and `_`),
-        for example `VENDOR-ACME`. This value is read by automation and used verbatim as a
-        URL segment, so a sentence here stops the registration and sends it for manual
-        handling. Put any explanation in *Business Justification* instead.
+        for example `VENDOR-ACME`. It becomes part of your FHIR base URL. Put any explanation
+        in *Business Justification* instead.
 
         Leave blank for the shared `DEFAULT` tenant, which holds the curated AU Core
         dataset and is **read-only** for participants.
@@ -132,9 +129,9 @@ body:
         Your own tenant gives you full read/write in an isolated partition, and your FHIR
         base URL becomes `https://smile.sparked-fhir.com/aucore/fhir/<TENANT>`.
 
-        A client in a tenant other than `DEFAULT` is registered automatically only for the
-        GitHub accounts listed for that tenant in `.github/smart-client-tenants.json`;
-        any other request is passed to a maintainer.
+        A client in an existing tenant is registered only for the GitHub accounts listed for
+        that tenant in `.github/smart-client-tenants.json`. If yours is not listed, say in
+        *Business Justification* who runs the tenant.
 
         If the tenant does not exist yet, an admin creates it by hand before your client
         is registered, so allow time for that. Note that a new tenant starts **empty**: it
@@ -213,10 +210,9 @@ body:
       value: |
         ---
         ### What happens next?
-        1. **Repo admins will review** your request
-        2. **Admin adds `ready-for-automation` label** when approved
-        3. **Automated registration** creates your client on the server (~1 minute)
-        4. **You will be notified** with your client details and endpoint URLs
-        5. **For Backend Service clients**, the client secret will be communicated securely (not posted in the issue)
+        1. **The Sparked team reviews** your request and replies here, with any questions.
+        2. **The team registers the client.** Nothing is registered automatically from this issue.
+        3. **The team comments here** with the client details and endpoint URLs.
+        4. **For a Backend Service client**, the team sends the client secret to you directly. It is never posted in the issue.
 
-        Tenant creation and login user accounts are not automated. If you asked for a new tenant, an admin creates it by hand before step 3; registration stops if the tenant does not exist yet. If your SMART App Launch client needs a login user, an admin sets it up by hand, before or after step 3.
+        If you asked for a new tenant, the team creates it before registering the client. If your SMART App Launch client needs a login user, the team sets it up too.

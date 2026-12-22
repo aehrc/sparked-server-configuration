@@ -1,5 +1,9 @@
 # Runbook: releasing a new IG version to Sparked
 
+> **Kept for reference.** The Sparked team now follows its own copy of this runbook. The
+> server operations it names (`Re/load IG Packages`, `Manage Test Data` and the SMART client
+> registration workflow) are no longer run from this repository.
+
 How a newly published HL7 AU Implementation Guide version reaches every Sparked target:
 the Sparked Dev FHIR Server, the tx.dev terminology server, the Inferno test kits and
 platform (staging and production), and the test data on the server.
