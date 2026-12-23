@@ -20,6 +20,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
 from unittest import mock
 
@@ -546,6 +547,57 @@ class PackageReaderTests(unittest.TestCase):
                                                      r"\(unreachable\)$"):
                 s.generate(data, root, reader)
             self.assertEqual(tree_diff(c.REPO_ROOT, root), "")
+
+
+class RetryTests(unittest.TestCase):
+    """PackageReader when the registry answers with an error first; waits are
+    recorded, never slept."""
+    AU_CORE = "hl7.fhir.au.core#2.0.0"
+
+    def reader(self, *failures):
+        """A reader whose opener gives each failure in turn (raised, or a
+        stream), then the package; the URLs it opened; the waits."""
+        opened, waits, pending = [], [], list(failures)
+
+        def opener(url: str):
+            opened.append(url)
+            failure = pending.pop(0) if pending else io.BytesIO(package_tgz({"hl7.fhir.r4.core": "4.0.1"}))
+            if isinstance(failure, Exception):
+                raise failure
+            return failure
+        retry = c.Retrier(sleep=waits.append, clock=lambda: 0.0, log=lambda _: None)
+        return s.PackageReader(c.load_file(), opener, lambda _: None, retry=retry), opened, waits
+
+    @staticmethod
+    def http_error(code: int, reason: str, headers: dict | None = None) -> urllib.error.HTTPError:
+        return urllib.error.HTTPError("https://packages.fhir.org/x", code, reason, headers or {}, io.BytesIO())
+
+    def test_a_429_is_retried_after_the_wait_the_registry_asks_for(self):
+        reader, opened, waits = self.reader(self.http_error(429, "Too Many Requests", {"Retry-After": "9"}))
+        self.assertEqual(reader(self.AU_CORE), {"hl7.fhir.r4.core": "4.0.1"})
+        self.assertEqual((len(opened), waits), (2, [9]))
+
+    def test_a_stream_that_breaks_is_opened_again(self):
+        class Broken(io.BytesIO):
+            def read(self, *_):
+                raise ConnectionResetError("reset")
+
+        reader, opened, waits = self.reader(Broken())
+        self.assertEqual(reader(self.AU_CORE), {"hl7.fhir.r4.core": "4.0.1"})
+        self.assertEqual((len(opened), waits), (2, [2]))
+
+    def test_it_stops_once_the_retries_run_out(self):
+        reader, opened, _ = self.reader(*[self.http_error(429, "Too Many Requests") for _ in range(9)])
+        with self.assertRaisesRegex(s.SeedError, r"^hl7\.fhir\.au\.core#2\.0\.0: could not read package\.json from .* "
+                                                 r"\(HTTP Error 429: Too Many Requests; gave up after 5 attempts\)$"):
+            reader(self.AU_CORE)
+        self.assertEqual(len(opened), c.RETRY_ATTEMPTS)
+
+    def test_a_404_stops_at_once(self):
+        reader, opened, waits = self.reader(self.http_error(404, "Not Found"))
+        with self.assertRaisesRegex(s.SeedError, r"\(HTTP Error 404: Not Found\)$"):
+            reader(self.AU_CORE)
+        self.assertEqual((len(opened), waits), (1, []))
 
 
 class NotPublishedYetTests(unittest.TestCase):

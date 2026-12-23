@@ -8,13 +8,16 @@ from __future__ import annotations
 import copy
 import gzip
 import hashlib
+import http.server
 import io
 import json
 import os
 import sys
 import tempfile
 import tarfile
+import threading
 import unittest
+import urllib.error
 from pathlib import Path
 from unittest import mock
 
@@ -353,6 +356,125 @@ class VersionOrderTests(unittest.TestCase):
         data = small()
         data["entries"].append({"package": "hl7.terminology.r4", "version": "7.5.0-ballot1", "targets": ["tx-dev"]})
         self.assertTrue(any("7.5.0-ballot1: listed after 7.5.0" in p for p in problems(data)))
+
+
+class FakeServer:
+    """A local HTTP server that gives the listed answers, (status, headers,
+    body), in turn and repeats the last one. status None closes the connection
+    unanswered."""
+
+    def __init__(self, *answers: tuple[int | None, dict, bytes]):
+        self.requests = 0
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):  # noqa: N802 (the name http.server calls)
+                status, headers, body = answers[min(outer.requests, len(answers) - 1)]
+                outer.requests += 1
+                if status is None:
+                    return
+                self.send_response(status)
+                for name, value in {"Content-Length": str(len(body)), **headers}.items():
+                    self.send_header(name, value)
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *_):
+                pass
+
+        self.httpd = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.httpd.server_port}/x"
+
+    def __enter__(self):
+        threading.Thread(target=self.httpd.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
+        return self
+
+    def __exit__(self, *_):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+OK = (200, {}, b"package")
+
+
+class RetryTests(unittest.TestCase):
+    """http_get against a local server; waits are recorded, never slept."""
+
+    def setUp(self):
+        self.waits: list[float] = []
+        self.logs: list[str] = []
+        self.retry = c.Retrier(sleep=self.waits.append, clock=lambda: 0.0, log=self.logs.append)
+
+    def get(self, *answers) -> tuple[bytes | Exception, int]:
+        """(the body or the error, how many requests the server saw)."""
+        with FakeServer(*answers) as server:
+            try:
+                return c.http_get(server.url, self.retry), server.requests
+            except Exception as err:  # noqa: BLE001 (the test looks at it)
+                return err, server.requests
+
+    def test_429_5xx_and_a_dropped_connection_are_retried_with_growing_waits(self):
+        self.assertEqual(self.get((429, {}, b""), (503, {}, b""), (None, {}, b""), OK), (b"package", 4))
+        self.assertEqual(self.waits, [2, 4, 8])
+        self.assertIn("HTTP Error 429: Too Many Requests; attempt 1 of 5, trying again in 2 s", self.logs[0])
+
+    def test_retry_after_is_honoured_up_to_the_cap(self):
+        self.get((429, {"Retry-After": "17"}, b""), (429, {"Retry-After": "3600"}, b""),
+                 (429, {"Retry-After": "0"}, b""), (429, {"Retry-After": "soon"}, b""), OK)
+        self.assertEqual(self.waits, [17, c.RETRY_MAX_WAIT, 8, 16])
+
+    def test_retry_after_may_be_a_date(self):
+        date = "Tue, 22 Dec 2026 05:00:30 GMT"
+        now = c.dt.datetime(2026, 12, 22, 5, 0, 0, tzinfo=c.dt.timezone.utc).timestamp()
+        with mock.patch.object(c.time, "time", lambda: now):
+            self.get((429, {"Retry-After": date}, b""), OK)
+        self.assertEqual(self.waits, [30])
+
+    def test_it_fails_with_the_cause_once_the_retries_run_out(self):
+        err, requests = self.get((429, {}, b""))
+        self.assertIsInstance(err, c.RetriesExhausted)
+        self.assertEqual(str(err), "HTTP Error 429: Too Many Requests; gave up after 5 attempts")
+        self.assertEqual((requests, self.waits), (5, [2, 4, 8, 16]))
+
+    def test_other_statuses_fail_at_once(self):
+        for status in (400, 401, 403, 404, 410):
+            with self.subTest(status=status):
+                err, requests = self.get((status, {"Retry-After": "5"}, b""))
+                self.assertIsInstance(err, urllib.error.HTTPError)
+                self.assertEqual((err.code, requests, self.waits), (status, 1, []))
+
+    def test_a_certificate_or_scheme_error_is_not_retried(self):
+        self.assertFalse(c.is_transient(urllib.error.URLError(c.ssl.SSLCertVerificationError("expired"))))
+        self.assertFalse(c.is_transient(urllib.error.URLError("unknown url type: x")))
+        self.assertTrue(c.is_transient(urllib.error.URLError(ConnectionRefusedError())))
+
+    def test_one_budget_bounds_every_download_of_a_run(self):
+        slow = (429, {"Retry-After": "3600"}, b"")
+        self.assertEqual(self.get(slow)[1], 5)
+        err, requests = self.get(slow)
+        self.assertIn("gave up after 2 attempts, the run's 300 s for retries being spent", str(err))
+        self.assertEqual((requests, sum(self.waits)), (2, c.RETRY_BUDGET))
+        self.assertIn("gave up after 1 attempt,", str(self.get(slow)[0]))
+
+    def test_time_spent_in_failed_attempts_counts(self):
+        ticks = iter([0.0, 120.0, 120.0, 240.0, 240.0, 360.0])
+        self.retry.clock = lambda: next(ticks)
+        self.assertEqual(self.get((503, {}, b""))[1], 3)
+
+    def test_the_dependency_check_reports_an_exhausted_retry(self):
+        def fetch(url: str) -> bytes:
+            raise c.RetriesExhausted("HTTP Error 429: Too Many Requests; gave up after 5 attempts")
+
+        found = c.dependency_problems(small(), fetch, log=lambda *_: None, today=c.dt.date(2026, 12, 1))
+        self.assertIn("hl7.terminology.r4: packages.fhir.org could not be read (HTTP Error 429: Too Many Requests; "
+                      "gave up after 5 attempts)", found)
+
+    def test_a_sha256_mismatch_is_not_fetched_again(self):
+        entry = {"package": "x", "version": "1.0.0", "sha256": PIN}
+        fetched = []
+        with self.assertRaisesRegex(c.CatalogueError, "the package changed since the entry was pinned"):
+            c.package_bytes(entry, lambda url: fetched.append(url) or b"other")
+        self.assertEqual(len(fetched), 1)
 
 
 def pin_to(data: dict, registry: dict) -> dict:

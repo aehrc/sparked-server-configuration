@@ -362,11 +362,13 @@ class PackageReader:
     planned. This is
     the tolerance ig_catalogue.py --check-deps has, which also fails a planned
     version still missing after its expected date. Any other failure, and any
-    failure for a version the registry lists, stops the run."""
+    failure for a version the registry lists, stops the run, once
+    ig_catalogue.Retrier has retried one that may pass."""
 
     def __init__(self, data: dict, opener: Opener = open_url, log: Callable[[str], None] | None = None,
-                 files: c.Files | None = None):
+                 files: c.Files | None = None, retry: c.Retrier | None = None):
         self.entries = {c.entry_ref(e): e for e in c.smile_entries(data)}
+        self.retry = retry or c.retrying
         self.opener = opener
         self.files = files
         self.log = log or (lambda line: print(line, file=sys.stderr))
@@ -387,8 +389,7 @@ class PackageReader:
             url = dependency_url(entry)
             self.log(f"reading declared dependencies of {r} from {url}")
             try:
-                with self.opener(url) as stream:
-                    self.cache[r] = read_declared(stream)
+                self.cache[r] = self.read(url, read_declared)
             except Exception as err:  # noqa: BLE001 (any failure here stops the run with its cause)
                 why = self.not_published_yet(entry)
                 if not why:
@@ -399,6 +400,14 @@ class PackageReader:
                 self.skipped.append(r)
         return self.cache[r]
 
+    def read(self, url: str, parse: Callable[[IO[bytes]], dict]) -> dict:
+        """parse, given url's stream. A retry opens it again, since the stream
+        may break part way through."""
+        def download() -> dict:
+            with self.opener(url) as stream:
+                return parse(stream)
+        return self.retry(url, download)
+
     def not_published_yet(self, entry: dict) -> str | None:
         """Why an entry may be missing from the registry (planned), when it is
         read from there and the registry does not list it."""
@@ -406,8 +415,7 @@ class PackageReader:
             return None
         why = "planned"
         try:
-            with self.opener(f"{c.REGISTRY}/{entry['package']}") as stream:
-                versions = json.load(stream).get("versions") or {}
+            versions = self.read(f"{c.REGISTRY}/{entry['package']}", json.load).get("versions") or {}
         except Exception:  # noqa: BLE001 (the registry cannot say: the original failure stands)
             return None
         return None if entry["version"] in versions else why

@@ -25,7 +25,8 @@ Usage:
     python register_smart_client.py \\
         --bulk --clients-file smile/module-config/connectathon-clients.json
 
-    # Dry run
+    # Dry run: signs in and looks each client up (GET requests only), then says
+    # what a real run would do; fails when sign-in is refused
     python register_smart_client.py \\
         --client-type smart-app-launch \\
         --client-id test-app \\
@@ -54,6 +55,7 @@ Environment Variables:
 """
 
 import argparse
+import base64
 import copy
 import json
 import os
@@ -62,6 +64,7 @@ import secrets
 import stat
 import sys
 import time
+import traceback
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlparse
@@ -128,6 +131,10 @@ def fhir_base_suffix(node: str = DEFAULT_NODE, tenant: str = DEFAULT_PARTITION) 
     return f"{node}/fhir/{tenant}"
 
 
+CLIENT_TYPES = ("smart-app-launch", "backend-service")
+DEFAULT_CLIENT_TYPE = "smart-app-launch"
+
+
 # =============================================================================
 # Data Classes
 # =============================================================================
@@ -163,6 +170,8 @@ class RegistrationSummary:
     base_url: str = DEFAULT_BASE_URL
     target_node: str = DEFAULT_NODE
     tenant: str = DEFAULT_PARTITION
+    # Why the admin API refused the credential, which stopped the run there.
+    sign_in_refused: Optional[str] = None
 
 
 # =============================================================================
@@ -406,9 +415,37 @@ def redact_secrets(payload: Dict) -> Dict:
     return redacted
 
 
-def create_session(auth_header: str) -> requests.Session:
+class AdminApiError(Exception):
+    """The admin API did not answer a client lookup with a usable answer."""
+
+
+class SignInRefused(AdminApiError):
+    """The admin API refused the credential, so no later request can work."""
+
+
+def sign_in_refused(status_code: int, action: str) -> SignInRefused:
+    """The error for a 401 or 403 answered to a lookup or a write."""
+    return SignInRefused(
+        f"the admin JSON API refused the credential (HTTP {status_code} {action}). "
+        "Check the account's password and that it may manage OpenID Connect clients.")
+
+
+class ReadOnlySession(requests.Session):
+    """A session that can send GET requests and nothing else.
+
+    A dry run uses it, so no code path of a dry run can write. Every request
+    of a session, redirects included, goes through send().
+    """
+
+    def send(self, request, **kwargs):
+        if request.method != "GET":
+            raise RuntimeError(f"a dry run must not send {request.method} {request.url}")
+        return super().send(request, **kwargs)
+
+
+def create_session(auth_header: str, read_only: bool = False) -> requests.Session:
     """Create a requests session with retry logic and auth."""
-    session = requests.Session()
+    session = ReadOnlySession() if read_only else requests.Session()
     retry = Retry(total=3, backoff_factor=1, status_forcelist=[500, 502, 503, 504])
     adapter = HTTPAdapter(max_retries=retry)
     session.mount("https://", adapter)
@@ -476,6 +513,48 @@ def check_admin_api_reachable(admin_url: str, timeout: float = 10.0,
     return message
 
 
+def load_clients(clients_file: str) -> List[Dict]:
+    """Read a bulk clients file and check every entry.
+
+    Raises ValueError naming every problem, so a bad entry stops the run
+    before any client is registered. Names fields, never their values.
+    """
+    with open(clients_file, "r") as f:
+        try:
+            data = json.load(f)
+        except ValueError:
+            raise ValueError("it is not valid JSON") from None
+    clients = data.get("clients", []) if isinstance(data, dict) else None
+    if not isinstance(clients, list):
+        raise ValueError('it must be an object whose "clients" is a list')
+
+    def text(value) -> bool:
+        return isinstance(value, str) and bool(value.strip())
+
+    def texts(value) -> bool:
+        return isinstance(value, list) and all(text(v) for v in value)
+
+    problems = []
+    for number, client in enumerate(clients, 1):
+        if not isinstance(client, dict):
+            problems.append(f"entry {number} is not an object")
+            continue
+        if not text(client.get("clientId")):
+            problems.append(f"entry {number} has no clientId")
+        if client.get("clientType", DEFAULT_CLIENT_TYPE) not in CLIENT_TYPES:
+            problems.append(f"entry {number}: clientType must be one of {', '.join(CLIENT_TYPES)}")
+        if not text(client.get("clientName", "-")):
+            problems.append(f"entry {number}: clientName must be text")
+        for key in ("scopes", "redirectUris"):
+            if not texts(client.get(key, [])):
+                problems.append(f"entry {number}: {key} must be a list of text")
+        if not isinstance(client.get("tenant") or "", str):
+            problems.append(f"entry {number}: tenant must be text")
+    if problems:
+        raise ValueError("; ".join(problems))
+    return clients
+
+
 # =============================================================================
 # Registrar
 # =============================================================================
@@ -505,7 +584,12 @@ class SmartClientRegistrar:
         self.update_existing = update_existing
         self.allow_default_write = allow_default_write
         self.replacement_secret = replacement_secret
-        self.session = create_session(auth_header)
+        self.session = create_session(auth_header, read_only=dry_run)
+        self._secrets = {auth_header, replacement_secret}
+        try:
+            self._secrets.add(base64.b64decode(auth_header, validate=True).decode().partition(":")[2])
+        except ValueError:
+            pass
 
     def _client_url(self, client_id: Optional[str] = None) -> str:
         path = oidc_clients_path(self.node_id)
@@ -513,23 +597,38 @@ class SmartClientRegistrar:
             return f"{self.admin_url}/{path}/{client_id}"
         return f"{self.admin_url}/{path}"
 
-    def check_client_exists(self, client_id: str) -> bool:
-        """Check if an OIDC client already exists."""
-        try:
-            resp = self.session.get(self._client_url(client_id), timeout=30)
-            return resp.status_code == 200
-        except requests.RequestException:
-            return False
+    def _error_text(self, text: Optional[str], payload: Optional[Dict] = None) -> str:
+        """A server's error text for the log, without any secret it may echo."""
+        text = text or "No response body"
+        known = self._secrets | {s.get("secret") for s in (payload or {}).get("clientSecrets") or []}
+        for secret in sorted((str(s) for s in known if s), key=len, reverse=True):
+            text = text.replace(secret, "***REDACTED***")
+        return text[:500]
 
     def get_client(self, client_id: str) -> Optional[Dict]:
-        """Fetch an existing OIDC client definition."""
+        """Fetch an existing OIDC client definition, or None when there is none.
+
+        Raises SignInRefused on 401 or 403, and AdminApiError on anything else
+        that is not an answer. A failed lookup is never read as "no such
+        client", which would register over a client that may exist.
+        """
         try:
-            resp = self.session.get(self._client_url(client_id), timeout=30)
-            if resp.status_code == 200:
-                return resp.json()
+            resp = self.session.get(self._client_url(client_id), timeout=30, allow_redirects=False)
+        except requests.RequestException as exc:
+            raise AdminApiError(f"looking up {client_id} failed: {exc.__class__.__name__}") from None
+        if resp.status_code == 404:
             return None
-        except requests.RequestException:
-            return None
+        if resp.status_code in (401, 403):
+            raise sign_in_refused(resp.status_code, f"looking up {client_id}")
+        if resp.status_code != 200:
+            raise AdminApiError(f"looking up {client_id} answered HTTP {resp.status_code}")
+        try:
+            client = resp.json()
+        except ValueError:
+            client = None
+        if not isinstance(client, dict):
+            raise AdminApiError(f"looking up {client_id} did not answer with a client definition")
+        return client
 
     def update_client(self, client_id: str, payload: Dict) -> RegistrationResult:
         """Update an existing OIDC client via PUT.
@@ -545,8 +644,8 @@ class SmartClientRegistrar:
             # Show what would change
             authorities = payload.get("permissions", [])
             auth_summary = ", ".join(a["permission"] for a in authorities) if authorities else "none"
-            print(f"  [DRY RUN] Would update: {client_id} ({client_type})")
-            print(f"  permissions: [{auth_summary}]")
+            print(f"  [DRY RUN] Exists, would update: {client_id} ({client_type})")
+            print(f"  permissions after the update: [{auth_summary}]")
             return RegistrationResult(
                 client_id=client_id,
                 client_name=client_name,
@@ -557,10 +656,13 @@ class SmartClientRegistrar:
             )
 
         try:
+            # A redirect is a failure: followed, the write would become a GET
+            # of another page, whose 200 would read as success.
             resp = self.session.put(
                 self._client_url(client_id),
                 json=payload,
                 timeout=30,
+                allow_redirects=False,
             )
 
             if resp.status_code in (200, 201):
@@ -573,8 +675,10 @@ class SmartClientRegistrar:
                     status_code=resp.status_code,
                     updated=True,
                 )
+            elif resp.status_code in (401, 403):
+                raise sign_in_refused(resp.status_code, f"updating {client_id}")
             else:
-                error_detail = resp.text[:500] if resp.text else "No response body"
+                error_detail = self._error_text(resp.text, payload)
                 print(f"  [FAIL] Update {client_id}: HTTP {resp.status_code} - {error_detail}")
                 return RegistrationResult(
                     client_id=client_id,
@@ -595,36 +699,16 @@ class SmartClientRegistrar:
                 error_message=str(e),
             )
 
-    def _update_existing_client(self, client_id: str, tenant: Optional[str] = None) -> RegistrationResult:
-        """Fetch an existing client, add permissions based on its scopes, and PUT it back.
+    def _update_existing_client(self, client_id: str, existing: Dict,
+                                tenant: Optional[str] = None) -> RegistrationResult:
+        """Add permissions to a fetched client based on its scopes, and PUT it back.
 
-        tenant is the client's effective tenant (a bulk file's per-client
-        "tenant" key), defaulting to the registrar-level --tenant.
+        A dry run takes the same path up to the PUT, so it reports a refusal
+        exactly as a real run would. tenant is the client's effective tenant (a
+        bulk file's per-client "tenant" key), defaulting to the
+        registrar-level --tenant.
         """
         tenant = tenant or self.tenant
-        existing = self.get_client(client_id) if not self.dry_run else None
-
-        if not self.dry_run and existing is None:
-            return RegistrationResult(
-                client_id=client_id,
-                client_name=client_id,
-                client_type="unknown",
-                success=False,
-                error_message=f"Client not found: {client_id}",
-            )
-
-        if self.dry_run:
-            # For dry run, we can't fetch the client, so just show what we'd do
-            print(f"  [DRY RUN] Would fetch and update: {client_id}")
-            print(f"  Would set permissions based on client's scopes")
-            return RegistrationResult(
-                client_id=client_id,
-                client_name=client_id,
-                client_type="unknown",
-                success=True,
-                updated=True,
-                dry_run=True,
-            )
 
         # Determine client type from grant types
         grant_types = existing.get("allowedGrantTypes", [])
@@ -685,8 +769,35 @@ class SmartClientRegistrar:
         client_type = "backend-service" if "CLIENT_CREDENTIALS" in payload.get("allowedGrantTypes", []) else "smart-app-launch"
         generated_secret = payload.pop("_generated_secret", None)
 
+        def outcome(**kwargs) -> RegistrationResult:
+            return RegistrationResult(client_id=client_id, client_name=client_name, client_type=client_type,
+                                      dry_run=self.dry_run, **kwargs)
+
+        # The same authenticated lookup in both modes, so a dry run shows that
+        # the credential works and what is there. SignInRefused ends the run.
+        try:
+            existing = self.get_client(client_id)
+        except SignInRefused:
+            raise
+        except AdminApiError as exc:
+            print(f"  [FAIL] {exc}")
+            return outcome(success=False, error_message=str(exc))
+
+        if existing is not None:
+            if self.update_existing:
+                result = self._update_existing_client(client_id, existing, tenant)
+                result.dry_run = self.dry_run
+                return result
+            if self.skip_existing:
+                print(f"  [{'DRY RUN' if self.dry_run else 'SKIP'}] Client already exists"
+                      f"{', would skip' if self.dry_run else ''}: {client_id}")
+                return outcome(success=True, already_exists=True)
+            message = "the client already exists, and skipping existing clients is off"
+            print(f"  [FAIL] {client_id}: {message}")
+            return outcome(success=False, error_message=message)
+
         if self.dry_run:
-            print(f"  [DRY RUN] Would register: {client_id} ({client_type})")
+            print(f"  [DRY RUN] Not registered yet, would register: {client_id} ({client_type})")
             print(f"  Payload: {json.dumps(redact_secrets(payload), indent=2)}")
             return RegistrationResult(
                 client_id=client_id,
@@ -696,24 +807,12 @@ class SmartClientRegistrar:
                 dry_run=True,
             )
 
-        if self.check_client_exists(client_id):
-            if self.update_existing:
-                return self._update_existing_client(client_id, tenant)
-            elif self.skip_existing:
-                print(f"  [SKIP] Client already exists: {client_id}")
-                return RegistrationResult(
-                    client_id=client_id,
-                    client_name=client_name,
-                    client_type=client_type,
-                    success=True,
-                    already_exists=True,
-                )
-
         try:
             resp = self.session.post(
                 self._client_url(),
                 json=payload,
                 timeout=30,
+                allow_redirects=False,
             )
 
             if resp.status_code in (200, 201):
@@ -726,8 +825,10 @@ class SmartClientRegistrar:
                     status_code=resp.status_code,
                     client_secret=generated_secret,
                 )
+            elif resp.status_code in (401, 403):
+                raise sign_in_refused(resp.status_code, f"registering {client_id}")
             else:
-                error_detail = resp.text[:500] if resp.text else "No response body"
+                error_detail = self._error_text(resp.text, payload)
                 print(f"  [FAIL] {client_id}: HTTP {resp.status_code} - {error_detail}")
                 return RegistrationResult(
                     client_id=client_id,
@@ -768,6 +869,7 @@ class SmartClientRegistrar:
                 success=False,
                 error_message=refusal,
                 tenant=effective_tenant,
+                dry_run=self.dry_run,
             )
 
         if client_type == "smart-app-launch":
@@ -788,35 +890,31 @@ class SmartClientRegistrar:
         result.redirect_uris = list(redirect_uris) if client_type == "smart-app-launch" else []
         return result
 
-    def register_bulk(self, clients_file: str) -> RegistrationSummary:
-        """Register multiple clients from a JSON file."""
+    def register_bulk(self, clients: List[Dict], summary: RegistrationSummary) -> None:
+        """Register the clients load_clients() read, recording each in summary.
+
+        The caller owns the summary, because it holds the only copy of the
+        secrets generated so far: whatever ends the run early, the caller can
+        still write them. When the admin API refuses the credential, no later
+        client is tried and summary.sign_in_refused says why. Any other error
+        is that client's failure, and the next client is tried.
+        """
         start_time = time.time()
+        stopped = "not finished, because the run was interrupted"
 
-        with open(clients_file, "r") as f:
-            data = json.load(f)
+        def failure(client_def: Dict, message: str) -> RegistrationResult:
+            return RegistrationResult(
+                client_id=client_def["clientId"],
+                client_name=client_def.get("clientName", client_def["clientId"]),
+                client_type=client_def.get("clientType", DEFAULT_CLIENT_TYPE),
+                success=False,
+                error_message=message,
+                tenant=client_def.get("tenant") or self.tenant,
+                dry_run=self.dry_run,
+            )
 
-        clients = data.get("clients", [])
-        summary = RegistrationSummary(
-            total=len(clients),
-            dry_run=self.dry_run,
-            base_url=self.base_url,
-        )
-
-        print(f"\nRegistering {len(clients)} clients from {clients_file}")
-        if self.dry_run:
-            print("[DRY RUN MODE - no changes will be made]\n")
-
-        for client_def in clients:
-            client_type = client_def.get("clientType", "smart-app-launch")
-            client_id = client_def["clientId"]
-            client_name = client_def.get("clientName", client_id)
-            scopes = client_def.get("scopes", DEFAULT_SMART_APP_SCOPES)
-            redirect_uris = client_def.get("redirectUris", [])
-            tenant = client_def.get("tenant")
-
-            result = self.register_single(client_type, client_id, client_name, redirect_uris, scopes, tenant=tenant)
+        def record(result: RegistrationResult) -> None:
             summary.results.append(result)
-
             if result.updated and result.success:
                 summary.updated += 1
             elif result.success and not result.already_exists:
@@ -826,8 +924,37 @@ class SmartClientRegistrar:
             else:
                 summary.failed += 1
 
-        summary.duration_seconds = round(time.time() - start_time, 2)
-        return summary
+        try:
+            for client_def in clients:
+                client_id = client_def["clientId"]
+                try:
+                    result = self.register_single(
+                        client_def.get("clientType", DEFAULT_CLIENT_TYPE),
+                        client_id,
+                        client_def.get("clientName", client_id),
+                        client_def.get("redirectUris", []),
+                        client_def.get("scopes", DEFAULT_SMART_APP_SCOPES),
+                        tenant=client_def.get("tenant"),
+                    )
+                except SignInRefused as exc:
+                    summary.sign_in_refused = str(exc)
+                    print(f"  [FAIL] {exc}")
+                    record(failure(client_def, "sign-in refused"))
+                    stopped = "not attempted, because sign-in was refused earlier in the run"
+                    break
+                except Exception as exc:
+                    # Such as a stored definition of an unexpected shape. The
+                    # exception's own text can quote a value, so it is not printed.
+                    line = traceback.extract_tb(exc.__traceback__)[-1]
+                    message = (f"unexpected {exc.__class__.__name__} "
+                               f"({os.path.basename(line.filename)}, line {line.lineno})")
+                    print(f"  [FAIL] {client_id}: {message}")
+                    result = failure(client_def, message)
+                record(result)
+        finally:
+            for client_def in clients[len(summary.results):]:
+                record(failure(client_def, stopped))
+            summary.duration_seconds = round(time.time() - start_time, 2)
 
 
 # =============================================================================
@@ -842,10 +969,10 @@ def generate_summary_markdown(summary: RegistrationSummary) -> str:
         f"| Metric | Value |",
         f"|--------|-------|",
         f"| Total | {summary.total} |",
-        f"| Registered | {summary.succeeded} |",
-        f"| Updated | {summary.updated} |",
-        f"| Skipped (existing) | {summary.skipped} |",
-        f"| Failed | {summary.failed} |",
+        f"| {'Would register' if summary.dry_run else 'Registered'} | {summary.succeeded} |",
+        f"| {'Would update' if summary.dry_run else 'Updated'} | {summary.updated} |",
+        f"| {'Would skip (existing)' if summary.dry_run else 'Skipped (existing)'} | {summary.skipped} |",
+        f"| {'Would fail' if summary.dry_run else 'Failed'} | {summary.failed} |",
         f"| Duration | {summary.duration_seconds}s |",
         "",
     ]
@@ -855,7 +982,11 @@ def generate_summary_markdown(summary: RegistrationSummary) -> str:
         lines.append("| Client ID | Type | Tenant | Status |")
         lines.append("|-----------|------|--------|--------|")
         for r in summary.results:
-            if r.dry_run and r.updated:
+            if r.dry_run and not r.success:
+                status = f"Would fail: {r.error_message or 'Unknown error'}"
+            elif r.dry_run and r.already_exists:
+                status = "Would skip (exists)"
+            elif r.dry_run and r.updated:
                 status = "Would update"
             elif r.dry_run:
                 status = "Would register"
@@ -1022,7 +1153,7 @@ def main():
     )
 
     # Single client options
-    parser.add_argument("--client-type", choices=["smart-app-launch", "backend-service"],
+    parser.add_argument("--client-type", choices=CLIENT_TYPES,
                         help="Type of client to register")
     parser.add_argument("--client-id", help="Unique client identifier")
     parser.add_argument("--client-name", help="Human-readable client name")
@@ -1051,7 +1182,7 @@ def main():
 
     # Behavior options
     parser.add_argument("--dry-run", action="store_true", default=False,
-                        help="Preview without making changes")
+                        help="Sign in, look each client up and report what would be done, with GET requests only")
     parser.add_argument("--skip-existing", action="store_true", default=True,
                         help="Skip clients that already exist (default: true)")
     parser.add_argument("--no-skip-existing", dest="skip_existing", action="store_false",
@@ -1088,6 +1219,18 @@ def main():
         print("Error: --auth-header or CSIRO_FHIR_AUTH_64 environment variable is required")
         sys.exit(1)
 
+    clients = []
+    if args.bulk:
+        if not args.clients_file:
+            print("Error: --clients-file is required with --bulk")
+            sys.exit(1)
+        try:
+            clients = load_clients(args.clients_file)
+        except (OSError, ValueError) as exc:
+            prefix = "::error::" if os.getenv("GITHUB_ACTIONS") == "true" else "Error: "
+            print(f"{prefix}The clients file {args.clients_file} cannot be used, so nothing was sent: {exc}")
+            sys.exit(1)
+
     registrar = SmartClientRegistrar(
         base_url=args.base_url,
         auth_header=args.auth_header,
@@ -1114,17 +1257,19 @@ def main():
             print(f"Error: {problem}")
         sys.exit(1)
 
-    if args.bulk:
-        if not args.clients_file:
-            print("Error: --clients-file is required with --bulk")
-            sys.exit(1)
+    try:
+        run(args, registrar, clients)
+    except SignInRefused as exc:
+        prefix = "::error::" if os.getenv("GITHUB_ACTIONS") == "true" else "Error: "
+        print(f"{prefix}Sign-in refused: {exc}")
+        sys.exit(1)
 
-        summary = registrar.register_bulk(args.clients_file)
-        summary.target_node = args.node
-        summary.tenant = args.tenant
+
+def write_bulk_outputs(args: argparse.Namespace, summary: RegistrationSummary) -> None:
+    """Write the secret file, then the summaries, which do not depend on it."""
+    try:
         write_secret_file(args.secret_file, summary)
-
-        # Write outputs
+    finally:
         md = generate_summary_markdown(summary)
         print(f"\n{md}")
 
@@ -1136,6 +1281,30 @@ def main():
             with open(args.summary_file, "w") as f:
                 f.write(generate_summary_json(summary))
 
+
+def run(args: argparse.Namespace, registrar: SmartClientRegistrar, clients: List[Dict]) -> None:
+    """Register the clients the arguments name and write the summaries.
+
+    clients are the checked entries of a bulk run's file.
+    """
+    if args.bulk:
+        summary = RegistrationSummary(
+            total=len(clients),
+            dry_run=args.dry_run,
+            base_url=registrar.base_url,
+            target_node=args.node,
+            tenant=args.tenant,
+        )
+        print(f"\nRegistering {len(clients)} clients from {args.clients_file}")
+        if args.dry_run:
+            print("[DRY RUN MODE - no changes will be made]\n")
+        try:
+            registrar.register_bulk(clients, summary)
+        finally:
+            write_bulk_outputs(args, summary)
+
+        if summary.sign_in_refused:
+            raise SignInRefused(summary.sign_in_refused)
         if summary.failed > 0:
             sys.exit(1)
 
@@ -1174,7 +1343,11 @@ def main():
         )
         write_secret_file(args.secret_file, summary)
 
-        md = generate_single_client_markdown(result, args.base_url, args.node) if result.success else generate_summary_markdown(summary)
+        # The requester's page is for a client this run registered. A dry run, a
+        # skip and a failure get the summary, which says which of them it is.
+        registered = result.success and not result.already_exists and not result.updated and not args.dry_run
+        md = (generate_single_client_markdown(result, args.base_url, args.node) if registered
+              else generate_summary_markdown(summary))
         print(f"\n{md}")
 
         if args.github_step_summary:

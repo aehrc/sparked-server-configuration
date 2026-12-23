@@ -199,8 +199,11 @@ entries:
       branch: sparked-aucore-loadable-2026-12
     # Carried over from aehrc/sparked-status data/ig-releases.toml. The
     # publication request names no day; expected is the event's first day.
-    # Remove the block once sparked-status shows the version through every
-    # release stage.
+    # The ig-versions synthetic check reads this block to follow the version
+    # through every release stage (its sparked_ig_release_stage series, on
+    # the sparked-ig-versions dashboard), so it stays after the version is
+    # published. Remove it once that dashboard shows every stage done
+    # (docs/runbooks/ig-release.md, step 7.4).
     planned:
       expected: 2026-12-08
       source: https://github.com/hl7au/au-fhir-core/blob/3.0.0-preview1/publication-request.json

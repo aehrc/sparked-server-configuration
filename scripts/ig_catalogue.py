@@ -24,21 +24,25 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import difflib
+import email.utils
 import functools
 import gzip
 import hashlib
+import http.client
 import io
 import json
 import posixpath
 import re
+import ssl
 import sys
 import tarfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import zlib
 from pathlib import Path
-from typing import Callable
+from typing import Callable, TypeVar
 
 import jsonschema
 import yaml
@@ -98,6 +102,18 @@ INFERNO_TARGETS = {"inferno-dev", "inferno"}
 FEED_TARGETS = {"tx-dev"}
 USER_AGENT = "sparked-ig-catalogue-check"
 MAX_PACKAGE_BYTES = 200 * 1024 * 1024
+# A download that fails in passing (HTTP 429, a 5xx, a connection error) is
+# tried this many times in all. The wait before each retry doubles from
+# RETRY_FIRST_WAIT seconds, or is the server's Retry-After when that is longer,
+# and is never more than RETRY_MAX_WAIT.
+RETRY_ATTEMPTS = 5
+RETRY_FIRST_WAIT = 2.0
+RETRY_MAX_WAIT = 60.0
+# What one run may spend on failed attempts and waits, over all its downloads,
+# so that a registry that is down is reported, not waited out once per
+# package. An attempt is charged when it ends, so the last one can overrun this
+# by its own timeout. With nothing left, each later download gets one attempt.
+RETRY_BUDGET = 300.0
 # The largest package/package.json read from a package: a manifest is a few
 # kilobytes, and the download cap does not bound what a .tgz unpacks to.
 MAX_MANIFEST_BYTES = 1024 * 1024
@@ -658,12 +674,86 @@ def render_json(data: dict, events_dir: Path = EVENTS_DIR) -> str:
 # ---------------------------------------------------------------- dependencies
 
 Fetch = Callable[[str], bytes]
+T = TypeVar("T")
 
 
-def http_get(url: str) -> bytes:
+class RetriesExhausted(OSError):
+    """A download that still failed in passing when the retries ran out."""
+
+
+def is_transient(err: BaseException) -> bool:
+    """Whether the same request may succeed later: HTTP 429, a 5xx, or a
+    connection error. Any other status, such as 404, is the server's answer,
+    and a certificate that does not verify is not a connection error."""
+    if isinstance(err, urllib.error.HTTPError):
+        return err.code == 429 or 500 <= err.code <= 599
+    if isinstance(err, urllib.error.URLError):
+        # A reason that is only text is a request urllib refused (an unknown scheme).
+        return isinstance(err.reason, OSError) and not isinstance(err.reason, ssl.SSLCertVerificationError)
+    return isinstance(err, (ConnectionError, TimeoutError, http.client.IncompleteRead))
+
+
+def retry_after(err: BaseException) -> float:
+    """The seconds an error response's Retry-After asks for (a number or an
+    HTTP date); 0 when there is none that can be read."""
+    value = (err.headers.get("Retry-After") or "").strip() if isinstance(err, urllib.error.HTTPError) else ""
+    if re.fullmatch(r"[0-9]{1,9}", value):
+        return float(value)
+    try:
+        when = email.utils.parsedate_to_datetime(value)
+    except ValueError:
+        return 0.0
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=dt.timezone.utc)
+    return max(0.0, when.timestamp() - time.time())
+
+
+class Retrier:
+    """Runs a download again when it fails in passing (is_transient), up to
+    RETRY_ATTEMPTS times and within RETRY_BUDGET seconds over all its calls.
+    Any other error is raised at once, unchanged."""
+
+    def __init__(self, sleep: Callable[[float], None] | None = None, clock: Callable[[], float] | None = None,
+                 log: Callable[[str], None] | None = None):
+        self.sleep = sleep or time.sleep
+        self.clock = clock or time.monotonic
+        self.log = log or (lambda line: print(line, file=sys.stderr))
+        self.left = RETRY_BUDGET
+
+    def __call__(self, url: str, download: Callable[[], T]) -> T:
+        attempt = 0
+        while True:
+            attempt += 1
+            started = self.clock()
+            try:
+                return download()
+            except Exception as err:  # noqa: BLE001 (raised again unless it is transient)
+                if not is_transient(err):
+                    raise
+                self.left -= self.clock() - started
+                wait = min(RETRY_MAX_WAIT, max(RETRY_FIRST_WAIT * 2 ** (attempt - 1), retry_after(err)))
+                if attempt >= RETRY_ATTEMPTS or wait > self.left:
+                    why = "" if attempt >= RETRY_ATTEMPTS else f", the run's {RETRY_BUDGET:g} s for retries being spent"
+                    raise RetriesExhausted(f"{err}; gave up after {attempt} attempt{'s'[:attempt > 1]}{why}") from err
+                if isinstance(err, urllib.error.HTTPError):
+                    err.close()
+                self.log(f"{url}: {err}; attempt {attempt} of {RETRY_ATTEMPTS}, trying again in {wait:g} s")
+                self.left -= wait
+            self.sleep(wait)
+
+
+# Shared by every download of a run, so that they share one RETRY_BUDGET.
+retrying = Retrier()
+
+
+def http_get(url: str, retry: Retrier | None = None) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
-    with urllib.request.urlopen(req, timeout=120) as resp:  # noqa: S310 (https URLs from the catalogue)
-        body = resp.read(MAX_PACKAGE_BYTES + 1)
+
+    def download() -> bytes:
+        with urllib.request.urlopen(req, timeout=120) as resp:  # noqa: S310 (https URLs from the catalogue)
+            return resp.read(MAX_PACKAGE_BYTES + 1)
+
+    body = (retry or retrying)(url, download)
     if len(body) > MAX_PACKAGE_BYTES:
         raise CatalogueError(f"{url}: larger than {MAX_PACKAGE_BYTES} bytes")
     return body

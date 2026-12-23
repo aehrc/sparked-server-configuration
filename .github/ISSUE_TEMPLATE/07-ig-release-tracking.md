@@ -9,6 +9,7 @@ assignees: []
 <!--
 Maintainers only. Follow the runbook for each step:
 https://github.com/aehrc/sparked-server-configuration/blob/main/docs/runbooks/ig-release.md
+Steps 1.1 and 1.2 follow the maintained copy in aehrc/sparked-argo, linked on each.
 
 Tick each box as it is done and paste the evidence (link or command output) as a comment.
 Strike through (~~text~~) and write "n/a" beside any step that does not apply to this IG;
@@ -48,8 +49,8 @@ Guide Release Request issue.
 
 ## Phase 1: tx.dev
 
-- [ ] 1.1 Entry added by hand to the `hl7au-dev` Atomio feed (nothing feeds tx.dev automatically); entry title and time added: ([runbook](https://github.com/aehrc/sparked-server-configuration/blob/main/docs/runbooks/ig-release.md#step-1-1))
-- [ ] 1.2 tx.dev returns the new version's StructureDefinition (after the daily 15:00 UTC preload, which an event freeze pauses) ([runbook](https://github.com/aehrc/sparked-server-configuration/blob/main/docs/runbooks/ig-release.md#step-1-2))
+- [ ] 1.1 Entry merged into the IG catalogue (server-configuration/igs.yaml in sparked-argo); the Catalogue pull added it to the hl7au-dev feed; run link and time: ([runbook](https://github.com/aehrc/sparked-argo/blob/main/docs/runbooks/ig-release.md#step-1-1))
+- [ ] 1.2 tx.dev returns the new version's StructureDefinition (after the daily 15:00 UTC preload, which an event freeze pauses) ([runbook](https://github.com/aehrc/sparked-argo/blob/main/docs/runbooks/ig-release.md#step-1-2))
 
 ## Phase 2: Sparked Dev FHIR Server (`aucore`)
 

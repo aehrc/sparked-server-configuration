@@ -344,6 +344,8 @@ def report(findings: list[Finding], log) -> tuple[list[Finding], list[Finding]]:
 def run(data: dict, http: Http, fetch: Callable[[str], bytes], apply: bool, rounds: int, settle: int,
         wait: int, log=print, sleep=time.sleep) -> int:
     entries = default_entries(data)
+    if not apply:
+        log("check only: anonymous GET requests, nothing is written; this does not test the credential --apply needs")
     log("unversioned defaults: " + ", ".join(cat.entry_ref(e) for e in entries))
     stored = http.resource_types()
     every = [c for e in entries for c in package_canonicals(e, fetch)]
@@ -395,7 +397,7 @@ def run(data: dict, http: Http, fetch: Callable[[str], bytes], apply: bool, roun
             # A later run that finds nothing to re-save does not clear, so say how to do it by hand.
             log(f"could not clear the validator cache, so $validate may still answer with the older "
                 f"version: {type(err).__name__}: {err}. Clear it with a reload-ig-config run of "
-                f"{resaved_from} as a custom STORE_ONLY package with force_reinstall and skip_uninstall, "
+                f"{resaved_from} as a custom STORE_ONLY package with force_reinstall, "
                 f"or restart the node")
     if not seeded:
         log("the seed wait timed out, so a package may not have installed; see the lines above")

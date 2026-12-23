@@ -174,6 +174,9 @@ class RestoreTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("3 shadowed by another version", out)
         self.assertEqual(s.writes, 0)
+        self.assertIn("does not test the credential", out)
+        s = self.server()
+        self.assertNotIn("does not test the credential", self.go(s, apply=True)[1])
 
     def test_apply_makes_the_default_newest_without_changing_it(self):
         s = self.server()
