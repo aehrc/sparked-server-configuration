@@ -6,12 +6,11 @@ version map, Inferno release, data pin, sandbox settings, help channels and
 known issues are written down. From it, `scripts/render_event.py` renders:
 
 - the participant guide, `docs/participants/<event>.md`
-- the operator checklist, `docs/operators/events/<event>-checklist.md`, which
-  the operator opens as a GitHub issue (`gh issue create --body-file ...`)
+- the operator checklist, which the operator opens as a GitHub issue. It and
+  the template it is rendered from are for the operators and are not published
 
-CI (`.github/workflows/validate-events.yml`) validates every
-manifest against `schema/event-manifest.schema.json` and fails if a rendered
-file differs from what its manifest renders to.
+CI validates every manifest against `schema/event-manifest.schema.json` and
+fails if a rendered file differs from what its manifest renders to.
 
 ## Layout
 
@@ -23,7 +22,6 @@ file differs from what its manifest renders to.
 | `templates/sandbox-<status>.md` | Every sentence about sandboxes, one file per sandbox status, split into slots |
 | `templates/sandbox-details.md` | The self-serve sandbox plan, shared by the `planned` and `open` files |
 | `templates/sandbox-recipes.md` | The sandbox auth recipes, shared by the `open` and `on-request` files |
-| `templates/operator-checklist.yaml` | Checklist items, each dated relative to the event |
 | `requirements.txt` | The renderer's pinned dependencies |
 
 ## Adding the next event

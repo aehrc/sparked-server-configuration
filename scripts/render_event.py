@@ -6,8 +6,8 @@ events/schema/event-manifest.schema.json. This script renders, from the
 manifest plus the hand-written templates in events/templates/:
 
   - the participant guide (outputs.guide, under docs/participants/)
-  - the operator checklist (outputs.checklist, under docs/operators/events/),
-    which the operator pastes into a GitHub issue
+  - the operator checklist (outputs.checklist), which the operator pastes
+    into a GitHub issue; it and its template are not published
 
 Usage:
   python scripts/render_event.py                      # render every manifest

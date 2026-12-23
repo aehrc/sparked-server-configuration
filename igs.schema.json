@@ -63,7 +63,7 @@
       "items": {"$ref": "#/$defs/override"}
     },
     "watch": {
-      "description": "Per package, a reviewed decision for the IG version watcher (scripts/ig_watch.py). A package not listed is watched with the defaults.",
+      "description": "Per package, a reviewed decision for the IG version watcher, which proposes new versions. A package not listed is watched with the defaults.",
       "type": "object",
       "propertyNames": {"$ref": "#/$defs/package_id"},
       "additionalProperties": {

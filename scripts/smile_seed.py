@@ -9,12 +9,12 @@ From the catalogue entries that target smile and are not retired, this writes:
                                                               vendored packages
   smile/module-config/values-common.yaml                      the mappedFiles registrations
   smile/deploy/mapped-files.yaml                              through render_smile_mapped_files.py
-  smile/terraform/ig-packages.tf                              the upload of each vendored package
+  TF_FILE (Smile's Terraform, not published)                  the upload of each vendored package
 
-smile/terraform/main.tf names no package file: it reads smile/deploy/mapped-files.yaml.
+The rest of that Terraform names no package file: it reads smile/deploy/mapped-files.yaml.
 
 A vendored entry (vendored_file in igs.yaml, ADR 0005, third amendment) reaches
-Smile through the customerlib bucket, as the generator jars do: ig-packages.tf
+Smile through the customerlib bucket, as the generator jars do: TF_FILE
 uploads ig-packages/<package>-<version>.tgz to /smile/<package>-<version>.tgz
 there, aucore's copyFiles fetches that object into customerlib, and the package
 spec installs it with a file: packageUrl. A new copyFiles source takes the bucket

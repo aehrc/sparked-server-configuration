@@ -200,8 +200,8 @@ def source_problem(url: str, hosts: tuple[str, ...] = SOURCE_HOSTS, branch_build
     credentials, the default port, and a host in hosts, or (with
     branch_builds) exactly a BRANCH_BUILD URL of an organisation in
     BRANCH_BUILD_ORGS. A host in REFUSED_HOSTS is refused by name, whatever
-    the scheme. The policy for every entry's source, and for form 01 before
-    and after each redirect (scripts/ig_request.py); package_url_problem
+    the scheme. The policy for every entry's source, and for the URL an
+    IG release request gives, before and after each redirect; package_url_problem
     applies it to smile.package_url."""
     if any(ch.isspace() for ch in url):
         return "must not contain whitespace"
@@ -266,7 +266,7 @@ def vendored_file(entry: dict) -> str:
 
 
 # Vendored packages not written yet, by repository-relative path (a request
-# being built in memory, scripts/ig_request.py).
+# being built in memory).
 Files = dict[str, bytes]
 
 
@@ -911,7 +911,7 @@ def dependency_problems(data: dict, fetch: Fetch = http_get, log=print, today: d
                 unpublished.add(entry_ref(e))
         elif is_registry(e) and versions is not None and "sha256" not in e:
             out.append(f"{entry_ref(e)}: published on packages.fhir.org but igs.yaml has no sha256 for it; the "
-                       "version watcher adds it (scripts/ig_watch.py), or run python scripts/backfill_sha256.py")
+                       "version watcher adds it, or add the sha256 of the package yourself")
 
     smile = {entry_ref(e) for e in smile_entries(data)}
     provided = {ref(p["package"], p["version"]) for p in data.get("provided_by_smile", [])}
@@ -958,7 +958,7 @@ def added_entries(old: dict | None, new: dict) -> list[dict]:
 
 
 def tracking_issue(entry: dict, data: dict, commit: str, repo: str, template: str) -> dict:
-    """Template 07 with the fields the catalogue knows filled in."""
+    """The IG release tracking template with the fields the catalogue knows filled in."""
     body = template.split("---\n", 2)[2] if template.startswith("---\n") else template
     title_name = data["packages"][entry["package"]]["title"]
     fills = {
@@ -975,11 +975,11 @@ def tracking_issue(entry: dict, data: dict, commit: str, repo: str, template: st
     }
     for old, new in fills.items():
         if old not in body:
-            raise CatalogueError(f"template 07 no longer has the line {old!r}")
+            raise CatalogueError(f"the IG release tracking template no longer has the line {old!r}")
         body = body.replace(old, new, 1)
     for line, applies in ticks.items():
         if line not in body:
-            raise CatalogueError(f"template 07 no longer has the line {line!r}")
+            raise CatalogueError(f"the IG release tracking template no longer has the line {line!r}")
         if not applies:
             body = body.replace(line, f"- [ ] ~~{line[6:]}~~ n/a (not a target in igs.yaml)", 1)
     lead = (
@@ -991,11 +991,9 @@ def tracking_issue(entry: dict, data: dict, commit: str, repo: str, template: st
     if "smile" in targets and installs(entry) and default and default[0] is not entry:
         lead += (
             f"\n**Not the unversioned default.** `{entry_ref(default[0])}` is. Installing this version on aucore "
-            "makes it the newest copy of every canonical URL it shares, so the "
-            "[restore-unversioned-defaults](https://github.com/"
-            f"{repo}/actions/workflows/restore-unversioned-defaults.yml) run after the roll re-saves "
-            f"{default[0]['version']}; check that run passed. Move `unversioned_default` in igs.yaml if this "
-            "version should answer unversioned requests instead (ADR 0006).\n"
+            "makes it the newest copy of every canonical URL it shares, so an operator must run the restore of "
+            f"the unversioned defaults after the roll, which re-saves {default[0]['version']}. "
+            "Move `unversioned_default` in igs.yaml if this version should answer unversioned requests instead (ADR 0006).\n"
         )
     return {
         "title": f"[IG Tracking]: {title_name} {entry['version']}",

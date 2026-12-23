@@ -44,14 +44,13 @@
 # sha256 pins each entry's package: of the committed file when vendored_file is
 # set, else of the package at its source (packages.fhir.org or the source URL).
 # Every entry has one but a planned version not published yet, which the version
-# watcher pins once it is (the entries before Dec 2026 were pinned by
-# scripts/backfill_sha256.py). vendored_file commits the package itself as
+# watcher pins once it is (the entries before Dec 2026 were pinned once by a
+# script). vendored_file commits the package itself as
 # ig-packages/<package>-<version>.tgz: required for a branch build, whose URL the
 # auto-builder overwrites, and read by every target in place of the source.
 # Smile reads a vendored package from its customerlib bucket:
-# scripts/smile_seed.py renders aucore's copyFiles source and
-# smile/terraform/ig-packages.tf, which uploads the file; apply that before
-# merging (ADR 0005, third amendment).
+# scripts/smile_seed.py renders aucore's copyFiles source and the Terraform
+# that uploads the file; apply that before merging (ADR 0005, third amendment).
 #
 # Rules CI enforces beyond the schema (scripts/ig_catalogue.py):
 #   - one entry per package and version; every package is named in `packages`
@@ -75,8 +74,7 @@
 #   - a package with more than one STORE_AND_INSTALL smile entry names its
 #     unversioned_default among them: HAPI answers an unversioned canonical
 #     with the most recently updated copy, so an older version installed later
-#     takes over, and the apply (scripts/restore_unversioned_defaults.py, run by
-#     .github/workflows/restore-unversioned-defaults.yml after every roll)
+#     takes over, and the restore an operator runs after the roll
 #     re-saves the unversioned_default version to put it back (ADR 0006)
 #   - every dependency a smile entry's package.json declares is a smile entry
 #     here, provided by Smile itself (provided_by_smile), or covered by a
@@ -90,9 +88,9 @@
 #     entries it declares (one recorded exception, ORDER_EXCEPTIONS in the
 #     script)
 #
-# Merging a change that adds an entry opens its IG Release Tracking issue
-# (template 07) automatically (.github/workflows/ig-tracking-issues.yml); an
-# added smile entry older than its package's unversioned_default says so there.
+# scripts/ig_catalogue.py --tracking-issues writes the IG Release Tracking issue
+# for each entry a change adds; an added smile entry older than its package's
+# unversioned_default says so there.
 #
 # State recorded 12 Dec 2026 from: smile/module-config/simplified-multinode.yaml
 # (aucore startup_installation_specs) and smile/module-config/packages/; tx.dev
@@ -202,8 +200,7 @@ entries:
     # The ig-versions synthetic check reads this block to follow the version
     # through every release stage (its sparked_ig_release_stage series, on
     # the sparked-ig-versions dashboard), so it stays after the version is
-    # published. Remove it once that dashboard shows every stage done
-    # (docs/runbooks/ig-release.md, step 7.4).
+    # published. Remove it once that dashboard shows every stage done.
     planned:
       expected: 2026-12-08
       source: https://github.com/hl7au/au-fhir-core/blob/3.0.0-preview1/publication-request.json
@@ -403,8 +400,7 @@ dependency_overrides:
     reason: aucore seeds the newer SMART App Launch 2.2.0, which AU Core declares.
     record: *rule-record
 
-# Per package, reviewed decisions for the IG version watcher
-# (.github/workflows/ig-version-watch.yml, scripts/ig_watch.py), which
+# Per package, reviewed decisions for the operators' IG version watcher, which
 # proposes every new version on packages.fhir.org with the targets of the
 # package's newest entry. Closing a watcher PR declines nothing; a decline is
 # written here. None is set yet. For example:

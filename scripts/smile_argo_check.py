@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks for the Smile CDR workload deployed by Argo CD (docs/design/smile-to-argo.md).
+"""Checks for the Smile CDR workload deployed by Argo CD.
 
 Every subcommand reads the Application itself (aehrc/sparked-argo
 apps/smilecdr.yaml) for the chart, its version, the release name and the value
@@ -15,7 +15,7 @@ resolve to this repository, `$deploy/` paths to the sparked-argo checkout.
   dry-run  Server-side dry run (`kubectl diff`) of that render, carrying the
            annotation Argo CD adds, against the live objects. Fails on any
            change other than Argo CD's own metadata annotations.
-  pairing  The sdh-deps module ref and helm_chart_version in smile/terraform/main.tf
+  pairing  The sdh-deps module ref and helm_chart_version in Smile's Terraform
            name the same release, and (with --argo-repo) the Application's
            chart targetRevision matches them.
 
@@ -491,7 +491,7 @@ def cmd_pairing(args) -> int:
     bad = 0
     print(f"smile/terraform/main.tf: sdh-deps module v{module}, helm_chart_version {chart}")
     if module != chart:
-        print("  the module ref and helm_chart_version differ: bump them together (docs/smile-deploy.md)")
+        print("  the module ref and helm_chart_version differ: bump them together")
         bad += 1
     if args.argo_repo:
         app = load_app(args.argo_repo)

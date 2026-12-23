@@ -4,7 +4,7 @@
 The Smile CDR chart mounts each `mappedFiles` entry into the pod from a ConfigMap
 whose name carries a hash of the file's content. Helm values cannot read files,
 so the Argo CD Application (aehrc/sparked-argo apps/smilecdr.yaml) layers this
-generated values file over smile/module-config/*.yaml, and smile/terraform/main.tf reads the
+generated values file over smile/module-config/*.yaml, and Smile's Terraform reads the
 same file for the sdh-deps module's helm_chart_values (the cross-check), so this
 script's list is the only list.
 
@@ -30,7 +30,7 @@ Usage:
 
 To add or remove a package spec, edit igs.yaml and run scripts/smile_seed.py, which
 runs this script. To add or remove a script, edit SCRIPT_FILES, run this script and
-commit both. CI (validate-config.yml) runs --check on every pull request.
+commit both. CI runs --check on every pull request.
 """
 
 import argparse

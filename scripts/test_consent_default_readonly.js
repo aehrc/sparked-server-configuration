@@ -10,7 +10,7 @@
  * the accessor names on the live RequestDetailsJson are not, because that
  * object is not documented. The mocks below encode what the script is willing
  * to accept, not what the deployed build offers. Observe mode on the node is
- * what settles that; see docs/consent-service-rollout.md.
+ * what settles that.
  *
  * Run: node scripts/test_consent_default_readonly.js
  * No dependencies.
@@ -655,7 +655,7 @@ checkLog('observe mode logs it as would be rejected', observedNp.logs, 'SearchPa
 // whitelists today, so whitelisting ValueSet later never makes this test ask
 // for ValueSet on the allowlist.
 // HAPI FHIR BaseRequestPartitionHelperSvc.NON_PARTITIONABLE_RESOURCE_NAMES
-// (master, read 2026-11-30; docs/consent-service-rollout.md).
+// (master, read 2026-11-30).
 const HAPI_NON_PARTITIONABLE = [
   'SearchParameter', 'StructureDefinition', 'Questionnaire', 'CapabilityStatement',
   'CompartmentDefinition', 'OperationDefinition', 'Library', 'ConceptMap',

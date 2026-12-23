@@ -46,7 +46,7 @@ week, and the loaded commit disappears from the branch the loader names.
   rewriting.
 - Every refresh costs a loader values PR and a loader pod restart, and leaves an
   old branch to prune after the event.
-- The procedure lives in `docs/runbooks/ig-release.md` steps 3.1 and 3.2 and in
+- The procedure lives in the operators' IG release runbook, steps 3.1 and 3.2, and in
   the loader's `docs/refreshing-test-data.md`.
 
 **What would reopen it**: upstream taking both fixes, which retires the Sparked
