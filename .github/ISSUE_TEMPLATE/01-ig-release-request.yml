@@ -4,16 +4,14 @@ title: "[IG Release]: "
 labels: ["ig-release", "needs-review"]
 assignees: []
 
-# The automation reads every field below by its label
-# (scripts/issue_field_checks.js, readIgRequest); rename a label there too.
 body:
   - type: markdown
     attributes:
       value: |
         ## Implementation Guide Release Request
-        Sparked lists the IG package versions it serves in one catalogue, [`igs.yaml`](https://github.com/aehrc/sparked-server-configuration/blob/main/igs.yaml) ([ADR 0005](https://github.com/aehrc/sparked-server-configuration/blob/main/docs/adr/0005-ig-catalogue-and-repo-roles.md)). This form asks for one version to be added to it.
+        This form asks for one version of an Implementation Guide (IG) to be added to the Sparked services. [`igs.yaml`](https://github.com/aehrc/sparked-server-configuration/blob/main/igs.yaml) lists the versions each service should have, so check there first.
 
-        **You may not need this form.** A watcher adds every new version of a package already in the catalogue once packages.fhir.org publishes it. Use this form for what it cannot see: a package published on hl7.org.au but not on packages.fhir.org, a branch build of an `hl7au` IG on build.fhir.org (for the Sparked Dev FHIR Server only), an older version, or a package new to the catalogue. Packages on staging.hl7.org.au are not accepted: that site serves plain http only, so give the https copy on hl7.org.au or packages.fhir.org instead. A package from any other site is added by a maintainer by hand: raise a General request.
+        To remove a version or go back to an older one, raise a General request instead.
 
   - type: input
     id: package-id
@@ -38,7 +36,7 @@ body:
     attributes:
       label: Targets
       description: |
-        Where the version should be served. A version from a source URL (below) cannot go to Inferno: its validator reads packages from packages.fhir.org only. A branch build goes to smile only.
+        Where the version should be served. Inferno can only use packages from packages.fhir.org. A branch build can only go to smile.
       options:
         - label: smile (the Sparked Dev FHIR Server, smile.sparked-fhir.com/aucore)
         - label: tx-dev (the terminology server tx.dev.hl7.org.au)
@@ -59,7 +57,7 @@ body:
     attributes:
       label: Package source URL
       description: |
-        Only for a package that is not on packages.fhir.org: the https URL of its `package.tgz` on packages.fhir.org, packages2.fhir.org or hl7.org.au, or a branch build, `https://build.fhir.org/ig/hl7au/<repo>/branches/<branch>/package.tgz`. A branch build is downloaded once and committed with its sha256: a later build of the same version is not taken by a new request (the form refuses a version the catalogue holds), so a maintainer replaces the file and the sha256 in a pull request. Leave blank for a published package.
+        Only for a package that is not on packages.fhir.org: the https address of its `package.tgz`, on hl7.org.au, packages2.fhir.org or, for a branch build, build.fhir.org. Leave blank for a published package.
       placeholder: "https://hl7.org.au/fhir/ps/0.4.0-draft/package.tgz"
     validations:
       required: false
@@ -79,7 +77,7 @@ body:
     attributes:
       label: Notes
       description: |
-        Anything the team should know: why you need it, the test data it needs on aucore, a deadline. The automation does not read this field.
+        Anything the team should know: why you need it, the test data it needs, a deadline.
     validations:
       required: false
 
@@ -88,7 +86,6 @@ body:
       value: |
         ---
         ### What happens next?
-        1. **A maintainer reviews the request** and adds the `ready-for-automation` label.
-        2. **The automation opens a pull request** that adds the version to `igs.yaml` and renders everything that follows from it (the Smile seed when `smile` is a target), and links it here. If the request cannot be turned into a catalogue change, it says why here instead.
-        3. **A maintainer reviews and merges the pull request.** Merging opens the version's IG Release Tracking issue. With the `smile` target the merge also deploys it: outside an event change freeze, Argo CD starts rolling the server within about 2 minutes, and the new pod installs the package as it starts (up to 20 minutes to be ready).
-        4. **You'll be asked to verify** the version once this issue is labelled `deployed`.
+        1. The Sparked team reviews the request and replies here, with any questions.
+        2. The team adds the version to each service you ticked. This waits while an event is on. Nothing runs automatically from this issue.
+        3. The team comments here when it is done, and asks you to check the result.

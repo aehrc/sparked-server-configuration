@@ -1,12 +1,7 @@
 name: Sync Labels
 
-# Keeps the repository's labels in sync with .github/labels.yml (the source of truth
-# for the service catalogue's request-type, status, priority, and automation labels).
-#
-# This sync is NON-DESTRUCTIVE: skip-delete is true, so labels that are not listed in
-# labels.yml (e.g. GitHub defaults or ad-hoc labels) are never pruned. Renaming a label
-# here would break the label-driven automation, so treat labels.yml as append/update only.
-
+# Keeps the repository's labels the same as .github/labels.yml. It adds and updates
+# labels and never deletes one (skip-delete is true).
 on:
   push:
     branches: [main]

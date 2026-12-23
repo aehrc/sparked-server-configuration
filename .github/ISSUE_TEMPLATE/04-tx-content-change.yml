@@ -9,11 +9,9 @@ body:
     attributes:
       value: |
         ## Terminology Server Content Change Request
-        Use this template to request changes to the IG packages loaded on the Sparked terminology servers.
+        Use this form to ask for a change to the IG packages on a terminology server.
 
-        > **No feeder syncs tx.dev any more.** The tx-dev feeder was decommissioned on 2026-09-29, and none is deployed for tx.hl7. A merged change to the terminology helm values no longer reaches tx.dev by itself: each IG version must be added by hand as an entry in the `hl7au-dev` Atomio feed, as described in [IG release runbook step 1.1](https://github.com/aehrc/sparked-server-configuration/blob/main/docs/runbooks/ig-release.md#step-1-1). tx.hl7 is HL7-hosted: a tx.hl7 change is handed to its owners ([runbook step 7.2](https://github.com/aehrc/sparked-server-configuration/blob/main/docs/runbooks/ig-release.md#step-7-2)).
-
-        **Examples**: Add a new IG package watch, remove a package, change version mode or status filters.
+        **Examples**: add an IG package, remove one, or change which versions are held.
 
   - type: dropdown
     id: action-type
@@ -21,9 +19,9 @@ body:
       label: Action Type
       description: What change do you need?
       options:
-        - Add new package watch
-        - Remove package watch
-        - Modify existing watch
+        - Add a package
+        - Remove a package
+        - Change which versions are held
     validations:
       required: true
 
@@ -34,9 +32,8 @@ body:
       description: |
         Which terminology server(s) should be updated?
 
-        **Server Descriptions:**
-        - **tx.dev**: Development server, fed from the `hl7au-dev` feed on `synd.ontoserver.csiro.au`. Changes need a manual Atomio entry ([runbook step 1.1](https://github.com/aehrc/sparked-server-configuration/blob/main/docs/runbooks/ig-release.md#step-1-1)).
-        - **tx.hl7**: HL7 AU Reference server (`synd.tx.hl7.org.au`) - syncs all versions of trial-use packages
+        - **tx.dev**: the Sparked development server, hosted by CSIRO
+        - **tx.hl7**: the HL7 AU reference server, hosted by HL7 Australia
       options:
         - label: tx.dev (Development Server)
           required: false
@@ -46,87 +43,26 @@ body:
   - type: markdown
     attributes:
       value: |
-        > **Selecting tx.hl7 requires elevated approval.** tx.hl7 is an HL7-hosted reference
-        > environment. A reviewer will add the `needs:hl7-approval` label and the change needs
-        > Brett Esler's sign-off before it is approved or automated. tx.dev (CSIRO) follows the
-        > normal workflow.
+        > **tx.hl7 needs HL7 Australia's agreement first.** The team adds the
+        > `needs:hl7-approval` label and asks for it.
 
   - type: input
     id: package-id
     attributes:
       label: Package ID
-      description: The FHIR package identifier to watch (e.g. `hl7.fhir.au.base`). This can be found in the IG's `package.json` or on the IG landing page.
+      description: The FHIR package identifier (e.g. `hl7.fhir.au.base`). This can be found in the IG's `package.json` or on the IG landing page.
       placeholder: "hl7.fhir.au.base"
     validations:
       required: true
 
   - type: input
-    id: package-list-url
+    id: versions
     attributes:
-      label: Package List URL
-      description: URL to the IG's `package-list.json` file. Required for adding a new watch.
-      placeholder: "https://hl7.org.au/fhir/package-list.json"
-    validations:
-      required: false
-
-  - type: input
-    id: display-name
-    attributes:
-      label: Display Name
-      description: Optional display name for entry titles (e.g. `AU Base`). If omitted, it will be auto-derived from the package ID.
-      placeholder: "AU Base"
-    validations:
-      required: false
-
-  - type: checkboxes
-    id: statuses
-    attributes:
-      label: Release Statuses to Include
-      description: |
-        Which release statuses should be synced? Select all that apply.
-        Leave unchecked to keep existing statuses (for modify) or use server defaults (for add).
-      options:
-        - label: trial-use
-        - label: ballot
-        - label: preview
-        - label: draft
-
-  - type: dropdown
-    id: version-mode
-    attributes:
-      label: Version Mode
-      description: |
-        How should versions be selected?
-        - **latest**: Only sync the newest version matching the status filter
-        - **all**: Sync every version matching the status filter
-        - **pinned**: Only sync explicitly listed versions
-      options:
-        - latest
-        - all
-        - pinned
-    validations:
-      required: true
-
-  - type: input
-    id: pinned-versions
-    attributes:
-      label: Pinned Versions
-      description: Comma-separated list of specific versions to sync. Only used when Version Mode is `pinned`.
+      label: Versions
+      description: Which version or versions should be added, removed or kept? Separate them with commas.
       placeholder: "6.0.0, 5.0.0"
     validations:
-      required: false
-
-  - type: input
-    id: feed-name
-    attributes:
-      label: Feed Name
-      description: |
-        The Atomio feed name to target. Leave blank to use the default feed for the selected server.
-        - tx.dev default: `hl7au-dev`
-        - tx.hl7 default: `reference`
-      placeholder: "hl7au-dev"
-    validations:
-      required: false
+      required: true
 
   - type: dropdown
     id: urgency
@@ -156,7 +92,7 @@ body:
       label: Additional Context
       description: Any other relevant information or special requirements?
       placeholder: |
-        - Package feed URL if not the default HL7 AU feed
+        - Where the package is published, if not on packages.fhir.org
         - Special timing requirements
         - Related IG release issues
     validations:
@@ -167,8 +103,6 @@ body:
       value: |
         ---
         ### What happens next?
-        1. **Automated validation** will check your request (within 1 minute for requesters with triage access to this repository, otherwise once a maintainer has triaged it)
-        2. **Repo admins will review** and approve the request
-        3. **Automated PR will be created** modifying the terminology server helm values
-        4. **After PR merge**, nothing changes live by itself. For tx.dev, a maintainer adds the matching entry to the `hl7au-dev` Atomio feed by hand ([runbook step 1.1](https://github.com/aehrc/sparked-server-configuration/blob/main/docs/runbooks/ig-release.md#step-1-1)); for tx.hl7, the change is handed to its HL7 AU owners ([runbook step 7.2](https://github.com/aehrc/sparked-server-configuration/blob/main/docs/runbooks/ig-release.md#step-7-2))
-        5. **You'll be notified** when the change is deployed
+        1. The Sparked team reviews the request and replies here, with any questions.
+        2. The team makes the change, or passes a tx.hl7 change to HL7 Australia. Nothing runs automatically from this issue.
+        3. The team comments here when it is done, and asks you to check the result.

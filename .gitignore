@@ -30,9 +30,6 @@ override.tf.json
 
 __pycache__/
 
-# Binary files
-terminology-servers/atomio-ig-feeder
-
 # Terraform backend config. One per deployment; the key lives in these files
 # (not provider.tf) so an init cannot silently attach to the wrong state.
 # The pattern matches at any depth so a copy left at the pre-smile/ path
